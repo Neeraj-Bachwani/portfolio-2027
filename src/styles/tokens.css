@@ -1,0 +1,45 @@
+/*
+ * Design tokens — single source of truth.
+ * Exposed to Tailwind via @theme (bg-void, text-bone, font-display, etc.)
+ * and to raw CSS / JS via the CSS variables below.
+ */
+
+@theme {
+  /* — Colour: near-black ramp, bone white, one signal red — */
+  --color-void: #050505;
+  --color-ink: #0b0b0b;
+  --color-carbon: #141414;
+  --color-graphite: #1f1f1f;
+  --color-ash: #3a3a3a;
+  --color-smoke: #6b6b6b;
+  --color-fog: #a3a3a3;
+  --color-bone: #e8e6e1;
+  --color-signal: #ff1f2d;
+  --color-signal-dim: #8a0f17;
+
+  /* — Typography — */
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* Fluid display sizes for oversized condensed headlines */
+  --text-mega: clamp(4.5rem, 16vw, 18rem);
+  --text-mega--line-height: 0.82;
+  --text-giant: clamp(3rem, 9vw, 9rem);
+  --text-giant--line-height: 0.85;
+  --text-micro: 0.625rem;
+  --text-micro--line-height: 1.4;
+
+  --tracking-display: -0.01em;
+  --tracking-mono: 0.08em;
+
+  /* — Motion — */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-glitch: steps(4, end);
+}
+
+:root {
+  --grid-gutter: clamp(1rem, 2.5vw, 2.5rem);
+  --grain-opacity: 0.07;
+  color-scheme: dark;
+}
