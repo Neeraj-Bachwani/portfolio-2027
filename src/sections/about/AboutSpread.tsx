@@ -325,7 +325,7 @@ export function AboutSpread() {
             <p
               data-plate
               aria-hidden="true"
-              className="display pointer-events-none absolute inset-x-0 top-0 text-[clamp(2.3rem,10.6vw,4.4rem)] leading-[0.88] text-signal md:text-[min(6.3vw,10.5svh)]"
+              className="display pointer-events-none absolute inset-x-0 top-0 text-[clamp(2rem,10.6vw,4.4rem)] leading-[0.88] text-signal md:text-[min(6.3vw,10.5svh)]"
             >
               {QUOTE.map((l, i) => (
                 <span key={l} data-kin={i} className={`block ${INDENT[i]}`}>
@@ -333,7 +333,7 @@ export function AboutSpread() {
                 </span>
               ))}
             </p>
-            <p className="display relative text-[clamp(2.3rem,10.6vw,4.4rem)] leading-[0.88] md:text-[min(6.3vw,10.5svh)]">
+            <p className="display relative text-[clamp(2rem,10.6vw,4.4rem)] leading-[0.88] md:text-[min(6.3vw,10.5svh)]">
               {QUOTE.map((l, i) => (
                 <span key={l} data-kin={i} className={`block ${INDENT[i]}`}>
                   {i === QUOTE.length - 1 ? (
@@ -347,7 +347,8 @@ export function AboutSpread() {
                 </span>
               ))}
             </p>
-            <footer className={`${mono} mt-3 flex items-center gap-3 text-ash max-md:w-fit max-md:bg-paper max-md:pr-2 md:pl-[3vw]`}>
+            {/* Phones keep only the folio above; the repeated chapter label is tablet-up. */}
+            <footer className={`${mono} mt-3 hidden items-center gap-3 text-ash md:flex md:pl-[3vw]`}>
               <span className="h-px w-10 bg-ink" />
               <span>
                 The_unbuilt {"//"} 02<span className="max-md:hidden"> — Things that don&apos;t exist yet</span>
@@ -362,7 +363,7 @@ export function AboutSpread() {
           */}
           <figure
             aria-label="FIG.05 — The unknown."
-            className="pointer-events-none absolute -top-10 right-[-26%] z-0 w-[80vw] select-none [mask-image:linear-gradient(to_bottom,#000_55%,transparent_92%)] md:[mask-image:none] md:top-1/2 md:right-[-20%] lg:right-[-14%] lg:top-[42%] md:z-0 md:mt-0 md:w-[min(72vw,104svh)] lg:w-[min(60vw,104svh)] md:-translate-y-1/2"
+            className="pointer-events-none relative -mt-[26vw] -mb-[33vw] -mr-[30vw] w-[100vw] justify-self-end z-0 md:absolute md:mb-0 md:mr-0 md:justify-self-auto select-none [mask-image:radial-gradient(closest-side,#000_52%,transparent_100%)] md:[mask-image:none] md:top-1/2 md:right-[-20%] lg:right-[-14%] lg:top-[42%] md:z-0 md:mt-0 md:w-[min(72vw,104svh)] lg:w-[min(60vw,104svh)] md:-translate-y-1/2"
           >
             <div className="relative aspect-square mix-blend-multiply">
               {art && (
@@ -382,7 +383,7 @@ export function AboutSpread() {
             </figcaption>
           </figure>
           {/* Desktop caption, on open paper like a plate credit: under the intro on desktop, beside the headline on tablet. */}
-          <p aria-hidden="true" className={`${mono} relative z-10 mt-3 ml-auto flex w-fit items-center gap-3 bg-paper pl-2 text-ash md:absolute md:bg-transparent md:pl-0 md:mt-0 md:justify-start md:top-[12%] md:right-0 md:flex lg:top-auto lg:right-auto lg:bottom-1 lg:left-0`}>
+          <p aria-hidden="true" className={`${mono} relative z-10 mt-3 ml-auto hidden w-fit items-center gap-3 bg-paper pl-2 text-ash md:flex md:absolute md:bg-transparent md:pl-0 md:mt-0 md:justify-start md:top-[12%] md:right-0 lg:top-auto lg:right-auto lg:bottom-1 lg:left-0`}>
             <span className="h-px w-10 bg-ink/40" />
             FIG.05 — The unknown.
           </p>

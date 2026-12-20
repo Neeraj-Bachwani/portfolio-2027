@@ -48,7 +48,7 @@ export function Inspiration() {
 
   return (
     <aside aria-label="A little inspiration" className="mt-7 border-t border-ink/30 pt-3 md:mt-9 md:max-lg:max-w-[22rem]">
-      <div className="annotation flex items-center justify-between text-ash">
+      <div className="annotation flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-ash">
         <span>
           A little inspiration <span className="text-signal">{"//"}</span> 0{i + 1}
         </span>
