@@ -14,24 +14,27 @@
   --color-smoke: #6b6b6b;
   --color-fog: #a3a3a3;
   --color-bone: #e8e6e1;
+  /* Printed pages (About spreads) */
+  --color-paper: #e6e3dc;
+  --color-paper-dim: #cfccc5;
   --color-signal: #ff1f2d;
   --color-signal-dim: #8a0f17;
 
   /* — Typography — */
   --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
   --font-sans: var(--font-inter-tight), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-mono: var(--font-doto), ui-monospace, monospace;
 
   /* Fluid display sizes for oversized condensed headlines */
   --text-mega: clamp(4.5rem, 16vw, 18rem);
   --text-mega--line-height: 0.82;
   --text-giant: clamp(3rem, 9vw, 9rem);
   --text-giant--line-height: 0.85;
-  --text-micro: 0.625rem;
-  --text-micro--line-height: 1.4;
+  --text-micro: 0.8125rem; /* dot-matrix needs a few px more than a normal mono to stay legible */
+  --text-micro--line-height: 1.5;
 
   --tracking-display: -0.01em;
-  --tracking-mono: 0.08em;
+  --tracking-mono: 0.07em;
 
   /* — Motion — */
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);

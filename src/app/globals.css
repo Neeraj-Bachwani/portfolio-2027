@@ -22,15 +22,94 @@
   }
 }
 
+@layer base {
+  /* Dot-matrix face: heavy weight so the dots read at small sizes, round dots. */
+  .font-mono {
+    font-weight: 800;
+    font-variation-settings: "ROND" 100;
+  }
+}
+
 @layer utilities {
   /* Technical annotation label: tiny, tracked-out monospace */
   .annotation {
     font-family: var(--font-mono);
+    font-weight: 800;
+    font-variation-settings: "ROND" 100;
     font-size: var(--text-micro);
     line-height: var(--text-micro--line-height);
     letter-spacing: var(--tracking-mono);
     text-transform: uppercase;
+  }
+  /* Default tone, without beating text-* utilities. */
+  :where(.annotation) {
     color: var(--color-fog);
+  }
+
+  /* Over the printed pages the nav's light inks flip to dark ones. */
+  /* Over the magazine the nav sits on a paper strip, like a running header. */
+  header[data-site-nav] {
+    transition:
+      background-color 0.35s ease,
+      box-shadow 0.35s ease;
+  }
+  header[data-on-paper] {
+    background-color: var(--color-paper);
+    box-shadow: inset 0 -1px 0 rgb(11 11 11 / 0.18);
+  }
+  header[data-on-paper] > :not(#site-index) {
+    --color-bone: #0b0b0b;
+    --color-fog: #1f1f1f;
+    --color-smoke: #6b6b6b;
+  }
+
+  /* Film / print grain over a block (decorative, never intercepts input). */
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: -50%;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+    animation: grain 0.9s steps(4) infinite;
+  }
+
+  /*
+   * Print reveal: the element shows through a dot screen whose dots grow with
+   * --dot (px, 10px cells), plus everything below a rising --front (%).
+   */
+  .print-mask {
+    --dot: 0;
+    --front: -15;
+    mask-image:
+      radial-gradient(circle, #000 calc(var(--dot) * 1px), transparent calc(var(--dot) * 1px + 0.75px)),
+      linear-gradient(to top, #000 calc(var(--front) * 1%), transparent calc(var(--front) * 1% + 14%));
+    mask-size: 10px 10px, 100% 100%;
+    mask-repeat: repeat, no-repeat;
+  }
+
+  /* Halftone loupe: a disc of the print plate under the cursor (--lr px). */
+  .loupe-host {
+    --lr: 0;
+    --mx: 50%;
+    --my: 50%;
+  }
+  .loupe {
+    mask-image: radial-gradient(circle calc(var(--lr) * 1px) at var(--mx) var(--my), #000 62%, transparent 100%);
+    pointer-events: none;
+  }
+
+  /* Printed halftone texture over an image (decorative). */
+  .halftone::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, rgb(0 0 0 / 0.55) 0.9px, transparent 1.3px);
+    background-size: 4px 4px;
+    mix-blend-mode: multiply;
+    opacity: 0.45;
   }
 
   .display {
@@ -41,6 +120,23 @@
   }
 }
 
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-3%, 2%); }
+  50% { transform: translate(2%, -3%); }
+  75% { transform: translate(-1%, -2%); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes scrollcue {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(200%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -48,4 +144,44 @@
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/*
+ * Scrollbar: a thin crimson bar on a black track.
+ * Standard properties for Firefox and new Chromium; ::-webkit-scrollbar for Safari.
+ */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-signal) var(--color-void);
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-void);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-signal);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-signal-dim);
+}
+
+/* THE_UNBUILT notebook: ruled writing sheet (rules scroll with the text) and dotted sketch sheet. */
+.nb-ruled {
+  background-image: linear-gradient(to bottom, transparent calc(2rem - 1px), rgb(11 11 11 / 0.22) calc(2rem - 1px));
+  background-size: 100% 2rem;
+  background-position: 0 0.55rem;
+  background-attachment: local;
+}
+.nb-dots {
+  background-image: radial-gradient(circle at 1px 1px, rgb(11 11 11 / 0.24) 1px, transparent 1.5px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
+}
+
+/* Chrome ink swatch: printed silver foil. */
+.foil {
+  background: linear-gradient(135deg, #5d6168 0%, #c9cbcf 30%, #6c7077 52%, #e4e6e8 72%, #585c63 100%);
 }

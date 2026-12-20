@@ -1,4 +1,4 @@
-import { Big_Shoulders, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Big_Shoulders, Doto, Inter_Tight } from "next/font/google";
 
 /** Oversized condensed display face (headlines, section titles). */
 export const display = Big_Shoulders({
@@ -17,11 +17,17 @@ export const sans = Inter_Tight({
   display: "swap",
 });
 
-/** Monospace for annotations, coordinates, ASCII and code-like details. */
-export const mono = JetBrains_Mono({
+/**
+ * Dot-matrix monospace for annotations, coordinates and other small details.
+ * Variable weight + ROND axis (square -> round dots); see .font-mono in globals.css.
+ */
+export const mono = Doto({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-doto",
+  weight: "variable",
+  axes: ["ROND"],
   display: "swap",
+  fallback: ["ui-monospace", "monospace"],
 });
 
 export const fontVariables = [display.variable, sans.variable, mono.variable].join(" ");
