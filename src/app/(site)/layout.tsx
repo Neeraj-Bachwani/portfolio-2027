@@ -3,7 +3,7 @@ import { fontVariables } from "@/lib/fonts";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import { GrainOverlay } from "@/components/ui/GrainOverlay";
 import { ChromeCursor } from "@/components/ui/ChromeCursor";
-import "./globals.css";
+import "../globals.css";
 
 export const metadata: Metadata = {
   title: "Portfolio — Work in progress",
