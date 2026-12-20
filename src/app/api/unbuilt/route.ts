@@ -1,56 +1,51 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { SKETCH_BUCKET, supabaseAdmin } from "@/lib/server/supabase";
+import { PROMPTS } from "@/sections/about/prompts";
 
 /**
  * THE_UNBUILT // 02 — anonymous idea archive.
  *
- * Stores a visitor's written idea and/or sketch in Upstash Redis over its REST
- * API (no SDK). Nothing identifying is stored: no name, no email, no IP (the IP
- * is only hashed, with a secret, to rate-limit). Without storage configured the
- * route says so (503) and stores nothing; it never reports a fake success.
+ * The notebook posts multipart form data here; this route is the only writer.
+ * Text and metadata go to Postgres (public.unbuilt_submissions), sketches are
+ * re-encoded server-side to lossless WebP and stored in the private
+ * `unbuilt-sketches` bucket. Public roles are denied everything by RLS; this
+ * route uses the secret key (see src/lib/server/supabase.ts).
  *
- * Env (set automatically by the Upstash integration on Vercel):
- *   KV_REST_API_URL + KV_REST_API_TOKEN  or  UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
- * Optional: UNBUILT_SALT, a secret for hashing IPs (falls back to the token).
+ * No personal data is stored. The visitor's IP is only HMAC-hashed (with
+ * UNBUILT_HASH_SECRET) to rate-limit, in a short-lived throttle table.
+ * Success is reported only after the row is committed; a sketch whose row
+ * fails to save is deleted before the failure is reported.
  *
- * Redis layout:
- *   unbuilt:idea:<id>  JSON { id, text, sketch, at }
- *   unbuilt:ideas      list of ids, newest first
- *   unbuilt:count      total archived (the visitor's archive number)
+ * Schema: supabase/migrations/20261220000000_unbuilt_archive.sql
  */
 
 const MAX_TEXT = 1000;
-const MAX_SKETCH_BYTES = 320_000; // decoded PNG
-const MAX_BODY = 480_000; // the base64 sketch plus text and JSON overhead
+const MAX_UPLOAD = 640_000; // the PNG the notebook sends
+const MAX_BODY = 720_000; // multipart overhead included
+const MAX_STORED = 524_288; // the bucket's own limit
+const MAX_W = 2000;
+const MAX_H = 3000;
 const PER_IP = { limit: 3, windowSec: 600 };
 const DAILY_CAP = 400;
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const MIN_COMPOSE_MS = 2500; // humans don't write and send in under 2.5s
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-type Fail = "offline" | "forbidden" | "invalid" | "too_large" | "empty" | "rate_limited" | "full" | "archive";
+type Fail =
+  | "offline"
+  | "forbidden"
+  | "invalid"
+  | "too_large"
+  | "empty"
+  | "rate_limited"
+  | "full"
+  | "archive";
 
 const fail = (error: Fail, status: number, headers?: HeadersInit) =>
   Response.json({ ok: false, error }, { status, headers: { "Cache-Control": "no-store", ...headers } });
 
-function storage() {
-  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
-  return url && token ? { url: url.replace(/\/$/, ""), token } : null;
-}
-
-/** Runs Redis commands in one round trip; throws if any fails. */
-async function redis(db: { url: string; token: string }, commands: (string | number)[][]) {
-  const res = await fetch(`${db.url}/pipeline`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${db.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(commands),
-    cache: "no-store",
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) throw new Error(`redis ${res.status}`);
-  const out = (await res.json()) as { result?: unknown; error?: string }[];
-  const bad = out.find((r) => r.error);
-  if (bad) throw new Error(`redis ${bad.error}`);
-  return out.map((r) => r.result);
-}
+const done = (no: number, status = 201) =>
+  Response.json({ ok: true, no }, { status, headers: { "Cache-Control": "no-store" } });
 
 /** Same-origin only: the notebook is the only legitimate client. */
 function sameOrigin(req: Request) {
@@ -64,77 +59,142 @@ function sameOrigin(req: Request) {
   }
 }
 
-/** Keeps line breaks and tabs, drops other control characters. */
-const clean = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+/** Keeps line breaks and tabs; drops other control and invisible formatting characters. */
+const clean = (s: string) =>
+  s
+    .normalize("NFC")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
 
-function validSketch(data: string) {
-  const m = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
-  if (!m) return false;
-  const bytes = Buffer.from(m[1], "base64");
-  return bytes.length > PNG_SIGNATURE.length && bytes.length <= MAX_SKETCH_BYTES && PNG_SIGNATURE.every((b, i) => bytes[i] === b);
+const field = (form: FormData, name: string) => {
+  const v = form.get(name);
+  return typeof v === "string" ? v : null;
+};
+
+type Sketch = { webp: Buffer; width: number; height: number };
+
+/** Decodes the uploaded PNG, checks it, and re-encodes it as lossless WebP (which also strips any metadata). */
+async function readSketch(file: File): Promise<Sketch | "invalid" | "too_large" | "empty"> {
+  if (file.size > MAX_UPLOAD) return "too_large";
+  if (file.type !== "image/png") return "invalid";
+  const input = Buffer.from(await file.arrayBuffer());
+  try {
+    // Header first (no decode), so oversize is reported as such before the pixel limit trips.
+    const meta = await sharp(input, { limitInputPixels: false }).metadata();
+    if (meta.format !== "png" || !meta.width || !meta.height || (meta.pages ?? 1) > 1) return "invalid";
+    if (meta.width > MAX_W || meta.height > MAX_H) return "too_large";
+    const img = sharp(input, { limitInputPixels: MAX_W * MAX_H, failOn: "error" });
+    const stats = await img.stats();
+    const alpha = stats.channels[3];
+    if (alpha && alpha.max === 0) return "empty"; // a blank sheet
+    const webp = await img.webp({ lossless: true, effort: 4 }).toBuffer();
+    if (webp.length > MAX_STORED) return "too_large";
+    return { webp, width: meta.width, height: meta.height };
+  } catch {
+    return "invalid";
+  }
 }
 
 export async function POST(req: Request) {
-  const db = storage();
-  if (!db) return fail("offline", 503);
+  const db = supabaseAdmin();
+  const secret = process.env.UNBUILT_HASH_SECRET;
+  if (!db || !secret) return fail("offline", 503);
   if (!sameOrigin(req)) return fail("forbidden", 403);
-  if (!req.headers.get("content-type")?.includes("application/json")) return fail("invalid", 415);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return fail("too_large", 413);
+  if (!req.headers.get("content-type")?.startsWith("multipart/form-data")) return fail("invalid", 415);
+  const length = Number(req.headers.get("content-length") ?? NaN);
+  if (!Number.isFinite(length)) return fail("invalid", 411);
+  if (length > MAX_BODY) return fail("too_large", 413);
 
-  // Parse and validate before spending any rate-limit budget.
-  const raw = await req.text();
-  if (raw.length > MAX_BODY) return fail("too_large", 413);
-  let body: unknown;
+  // ---- Parse and validate everything before touching storage or the rate limit.
+  let form: FormData;
   try {
-    body = JSON.parse(raw);
+    form = await req.formData();
   } catch {
     return fail("invalid", 400);
   }
-  if (!body || typeof body !== "object") return fail("invalid", 400);
-  const { text, sketch, website } = body as Record<string, unknown>;
   // Honeypot: a field people never see. Anything in it is a bot.
-  if (typeof website === "string" && website.length > 0) return fail("invalid", 400);
-  if (text !== undefined && typeof text !== "string") return fail("invalid", 400);
-  if (sketch !== undefined && sketch !== null && typeof sketch !== "string") return fail("invalid", 400);
+  if (field(form, "website")) return fail("invalid", 400);
+  const key = field(form, "key");
+  if (!key || !UUID.test(key)) return fail("invalid", 400);
+  const composed = Number(field(form, "elapsed"));
+  if (!Number.isFinite(composed) || composed < MIN_COMPOSE_MS) return fail("invalid", 400);
 
-  const note = clean(text ?? "");
+  const rawText = form.get("text");
+  if (rawText !== null && typeof rawText !== "string") return fail("invalid", 400);
+  const note = clean(rawText ?? "");
   if (note.length > MAX_TEXT) return fail("too_large", 413);
-  if (sketch && !validSketch(sketch)) return fail("invalid", 400);
+
+  const rawPrompt = field(form, "prompt");
+  const promptIndex = rawPrompt === null ? null : Number(rawPrompt);
+  if (promptIndex !== null && !(Number.isInteger(promptIndex) && promptIndex >= 0 && promptIndex < PROMPTS.length))
+    return fail("invalid", 400);
+  const prompt = promptIndex === null ? null : PROMPTS[promptIndex];
+
+  const upload = form.get("sketch");
+  if (upload !== null && !(upload instanceof File)) return fail("invalid", 400);
+  let sketch: Sketch | null = null;
+  if (upload) {
+    const read = await readSketch(upload);
+    if (read === "invalid") return fail("invalid", 400);
+    if (read === "too_large") return fail("too_large", 413);
+    if (read !== "empty") sketch = read;
+  }
   if (note.length < 3 && !sketch) return fail("empty", 400);
 
-  const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "unknown").trim();
-  const who = createHash("sha256")
-    .update(`${process.env.UNBUILT_SALT ?? db.token}:${ip}`)
-    .digest("hex")
-    .slice(0, 32);
-  const day = new Date().toISOString().slice(0, 10);
-  const ipKey = `unbuilt:rl:${who}`;
-  const dayKey = `unbuilt:day:${day}`;
-
   try {
-    const [hits, today, ttl] = (await redis(db, [
-      ["INCR", ipKey],
-      ["INCR", dayKey],
-      ["TTL", ipKey],
-    ])) as number[];
-    // Start the windows on first use (and repair a key that lost its expiry).
-    const expiries: (string | number)[][] = [];
-    if (hits === 1 || ttl < 0) expiries.push(["EXPIRE", ipKey, PER_IP.windowSec]);
-    if (today === 1) expiries.push(["EXPIRE", dayKey, 60 * 60 * 26]);
-    if (expiries.length) await redis(db, expiries);
+    // ---- A retry of a draft that already landed gets the same answer, and costs nothing.
+    const prior = await db.from("unbuilt_submissions").select("number").eq("idempotency_key", key).maybeSingle();
+    if (prior.error) throw prior.error;
+    if (prior.data) return done(prior.data.number, 200);
 
-    if (hits > PER_IP.limit) return fail("rate_limited", 429, { "Retry-After": String(ttl > 0 ? ttl : PER_IP.windowSec) });
-    if (today > DAILY_CAP) return fail("full", 503);
+    // ---- Rate limit (per hashed IP, plus a daily cap), atomically in Postgres.
+    const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "unknown").trim();
+    const who = createHmac("sha256", secret).update(ip).digest("hex").slice(0, 40);
+    const take = await db.rpc("unbuilt_take", {
+      p_key: who,
+      p_limit: PER_IP.limit,
+      p_window_seconds: PER_IP.windowSec,
+      p_daily_cap: DAILY_CAP,
+    });
+    if (take.error) throw take.error;
+    if (take.data === "rate_limited") return fail("rate_limited", 429, { "Retry-After": String(PER_IP.windowSec) });
+    if (take.data === "full") return fail("full", 503);
 
+    // ---- Store: sketch first, then the row. If the row fails, the sketch goes too.
     const id = randomUUID();
-    const record = JSON.stringify({ id, text: note || null, sketch: sketch || null, at: new Date().toISOString() });
-    const [, , count] = (await redis(db, [
-      ["SET", `unbuilt:idea:${id}`, record],
-      ["LPUSH", "unbuilt:ideas", id],
-      ["INCR", "unbuilt:count"],
-    ])) as [string, number, number];
+    const path = sketch ? `${id}.webp` : null;
+    if (sketch && path) {
+      const up = await db.storage
+        .from(SKETCH_BUCKET)
+        .upload(path, sketch.webp, { contentType: "image/webp", upsert: false, cacheControl: "31536000" });
+      if (up.error) throw up.error;
+    }
 
-    return Response.json({ ok: true, no: count }, { status: 201, headers: { "Cache-Control": "no-store" } });
+    const row = await db
+      .from("unbuilt_submissions")
+      .insert({
+        id,
+        body: note.length ? note : null,
+        sketch_path: path,
+        sketch_width: sketch?.width ?? null,
+        sketch_height: sketch?.height ?? null,
+        prompt,
+        idempotency_key: key,
+      })
+      .select("number")
+      .single();
+
+    if (row.error) {
+      if (path) await db.storage.from(SKETCH_BUCKET).remove([path]).catch(() => undefined);
+      // Two copies of the same draft raced: the other one won; answer with it.
+      if (row.error.code === "23505") {
+        const won = await db.from("unbuilt_submissions").select("number").eq("idempotency_key", key).maybeSingle();
+        if (won.data) return done(won.data.number, 200);
+      }
+      throw row.error;
+    }
+    return done(row.data.number);
   } catch (err) {
     console.error("[unbuilt] archive failed", err instanceof Error ? err.message : err);
     return fail("archive", 502);

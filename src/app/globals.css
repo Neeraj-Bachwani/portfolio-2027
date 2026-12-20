@@ -185,3 +185,18 @@ html {
 .foil {
   background: linear-gradient(135deg, #5d6168 0%, #c9cbcf 30%, #6c7077 52%, #e4e6e8 72%, #585c63 100%);
 }
+
+/* SPECIMEN_NB cursor: hidden only once the sprite sheet is ready (html.cc-on). */
+html.cc-on,
+html.cc-on * {
+  cursor: none !important;
+}
+html.cc-on :is(input, textarea, [contenteditable=""], [contenteditable="true"]) {
+  cursor: text !important;
+}
+html.cc-on select {
+  cursor: default !important;
+}
+html.cc-on canvas.cursor-crosshair {
+  cursor: crosshair !important;
+}

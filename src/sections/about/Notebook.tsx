@@ -45,7 +45,7 @@ const ERRORS: Record<string, string> = {
   invalid: "That mark couldn't be read. Nothing was saved.",
   empty: "Write a few words or draw something first.",
   forbidden: "That request wasn't accepted. Nothing was saved.",
-  archive: "The archive didn't respond. Nothing was saved. Try again.",
+  archive: "Transmission failed. Try again.",
 };
 
 const mono = "annotation";
@@ -174,6 +174,10 @@ export function Notebook() {
   const [tool, setTool] = useState<Tool>("ink");
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [honey, setHoney] = useState("");
+  const [promptIndex, setPromptIndex] = useState(0);
+  // One key per draft: a retry of the same draft can never archive it twice.
+  const draftKey = useRef<string>("");
+  const openedAt = useRef(0);
 
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -189,6 +193,15 @@ export function Notebook() {
   useEffect(() => {
     historyRef.current = history;
   }, [history]);
+
+  useEffect(() => {
+    openedAt.current = performance.now();
+  }, []);
+
+  // A changed draft is a new draft.
+  useEffect(() => {
+    draftKey.current = crypto.randomUUID();
+  }, [text, history]);
 
   const strokes = visible(history);
   const hasSketch = strokes.some((s) => s.kind === "ink");
@@ -318,8 +331,8 @@ export function Notebook() {
   const clear = () =>
     strokes.length && setHistory((h) => [...h, { kind: "clear" }]);
 
-  /** The sketch as a compact PNG (ink on transparent), or null. */
-  const exportSketch = () => {
+  /** The sketch as a compact PNG (ink on transparent), or null. The server re-encodes it to WebP. */
+  const exportSketch = async (): Promise<Blob | null> => {
     if (!hasSketch) return null;
     const src = canvas.current!;
     const aspect = (src.clientHeight || 1) / (src.clientWidth || 1);
@@ -329,8 +342,8 @@ export function Notebook() {
       out.height = Math.round(width * aspect);
       const ctx = out.getContext("2d")!;
       for (const s of strokes) paint(ctx, s, out.width, out.height);
-      const url = out.toDataURL("image/png");
-      if (url.length < 420_000) return url;
+      const blob = await new Promise<Blob | null>((r) => out.toBlob(r, "image/png"));
+      if (blob && blob.size < 600_000) return blob;
     }
     return null;
   };
@@ -338,16 +351,22 @@ export function Notebook() {
   // ---- Archive ----
   const submit = async () => {
     if (!canSend) return;
-    const sketch = exportSketch();
+    setStatus({ state: "sending" });
+    const sketch = await exportSketch();
     if (hasSketch && !sketch)
       return setStatus({ state: "error", message: ERRORS.too_large });
-    setStatus({ state: "sending" });
+    const form = new FormData();
+    form.set("key", draftKey.current);
+    form.set("text", note);
+    form.set("prompt", String(promptIndex));
+    form.set("elapsed", String(Math.round(performance.now() - openedAt.current)));
+    form.set("website", honey);
+    if (sketch) form.set("sketch", sketch, "sketch.png");
     try {
       const res = await fetch("/api/unbuilt", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: note, sketch, website: honey }),
-        signal: AbortSignal.timeout(15000),
+        body: form,
+        signal: AbortSignal.timeout(20000),
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -364,7 +383,7 @@ export function Notebook() {
     } catch {
       setStatus({
         state: "error",
-        message: "No connection. Nothing was saved. Try again.",
+        message: ERRORS.archive,
       });
     }
   };
@@ -415,7 +434,7 @@ export function Notebook() {
           Have a strange idea, an interesting problem, or something you wish
           existed? Leave it here.
         </p>
-        <Inspiration />
+        <Inspiration onChange={setPromptIndex} />
       </div>
 
       <div className="relative">
@@ -637,20 +656,21 @@ export function Notebook() {
         />
 
         {/* Submit: a paper slip under the sheet, so it reads clearly over the printed rings. */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mt-0 md:border-x md:border-b md:border-ink/20 md:bg-paper md:px-4 md:py-3">
+        {/* Fixed min height: the row keeps its size when the button gives way to the archived state. */}
+        <div className="mt-5 flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mt-0 md:min-h-18 md:border-x md:border-b md:border-ink/20 md:bg-paper md:px-4 md:py-3">
           <p
             className={`${mono} flex min-h-5 min-w-0 flex-1 basis-64 items-center gap-2 ${status.state === "error" ? "text-signal" : "text-ash"}`}
             aria-live="polite"
           >
             {status.state === "sending" ? (
               <>
-                <span className="size-2 animate-pulse bg-signal" /> Archiving…
+                <span className="size-2 animate-pulse bg-signal" /> Transmitting…
               </>
             ) : status.state === "error" ? (
               status.message
             ) : done ? (
               <>
-                <span className="size-2 bg-signal" /> Filed in the unbuilt
+                <span className="size-2 bg-signal" /> Idea archived.
               </>
             ) : (
               <>
@@ -680,7 +700,7 @@ export function Notebook() {
                 className="absolute inset-0 origin-left scale-x-0 bg-signal transition-transform duration-300 ease-out group-enabled:group-hover:scale-x-100"
               />
               <span className="relative">
-                {status.state === "sending" ? "Archiving" : "Leave your mark"}
+                {status.state === "sending" ? "Transmitting" : "Leave your mark"}
               </span>
               <span
                 aria-hidden="true"
