@@ -404,7 +404,7 @@ export function Notebook() {
   const done = status.state === "done";
 
   return (
-    <div className="relative lg:grid lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-x-[4vw] lg:items-start">
+    <div className="relative lg:grid lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-x-[6vw] lg:items-start">
       {/* Head (beside the sheet on large screens) */}
       <div className="lg:pt-1">
         <p className={`${mono} text-signal`}>[02] — An open invitation</p>

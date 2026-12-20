@@ -347,7 +347,7 @@ export function AboutSpread() {
                 </span>
               ))}
             </p>
-            <footer className={`${mono} mt-3 flex items-center gap-3 text-ash md:pl-[3vw]`}>
+            <footer className={`${mono} mt-3 flex items-center gap-3 text-ash max-md:w-fit max-md:bg-paper max-md:pr-2 md:pl-[3vw]`}>
               <span className="h-px w-10 bg-ink" />
               <span>
                 The_unbuilt {"//"} 02<span className="max-md:hidden"> — Things that don&apos;t exist yet</span>
@@ -362,7 +362,7 @@ export function AboutSpread() {
           */}
           <figure
             aria-label="FIG.05 — The unknown."
-            className="pointer-events-none relative -mt-[9svh] select-none max-md:mx-[-6%] md:absolute md:top-1/2 md:right-[-20%] lg:right-[-13%] md:z-0 md:mt-0 md:w-[min(72vw,104svh)] lg:w-[min(60vw,104svh)] md:-translate-y-1/2"
+            className="pointer-events-none absolute -top-10 right-[-26%] z-0 w-[80vw] select-none [mask-image:linear-gradient(to_bottom,#000_55%,transparent_92%)] md:[mask-image:none] md:top-1/2 md:right-[-20%] lg:right-[-14%] lg:top-[42%] md:z-0 md:mt-0 md:w-[min(72vw,104svh)] lg:w-[min(60vw,104svh)] md:-translate-y-1/2"
           >
             <div className="relative aspect-square mix-blend-multiply">
               {art && (
@@ -377,18 +377,18 @@ export function AboutSpread() {
               <Reg className="top-[8%] left-[6%]" />
               <Reg className="right-[10%] bottom-[10%]" />
             </div>
-            <figcaption className={`${mono} mt-2 flex justify-between border-t border-ink/30 pt-1.5 text-ash max-md:mx-[6.4%] md:hidden`}>
+            <figcaption className="sr-only">
               <span>FIG.05 — The unknown.</span>
             </figcaption>
           </figure>
           {/* Desktop caption, on open paper like a plate credit: under the intro on desktop, beside the headline on tablet. */}
-          <p aria-hidden="true" className={`${mono} absolute z-10 hidden items-center gap-3 text-ash md:top-[12%] md:right-0 md:flex lg:top-auto lg:right-auto lg:bottom-1 lg:left-0`}>
+          <p aria-hidden="true" className={`${mono} relative z-10 mt-3 ml-auto flex w-fit items-center gap-3 bg-paper pl-2 text-ash md:absolute md:bg-transparent md:pl-0 md:mt-0 md:justify-start md:top-[12%] md:right-0 md:flex lg:top-auto lg:right-auto lg:bottom-1 lg:left-0`}>
             <span className="h-px w-10 bg-ink/40" />
             FIG.05 — The unknown.
           </p>
 
           {/* The notebook: the spread's interaction, its clean sheet overlapping the printed rings. */}
-          <div className="relative z-20 mt-12 md:col-start-1 md:col-end-11 md:row-start-2 md:mt-[5svh] lg:col-end-11">
+          <div className="relative z-20 mt-8 md:col-start-1 md:col-end-11 md:row-start-2 md:mt-[5svh] lg:col-end-12">
             <Notebook />
           </div>
         </div>
