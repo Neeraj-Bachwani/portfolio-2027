@@ -2,24 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { PROMPTS } from "./prompts";
 
-const PROMPTS = [
-  "What's something that should exist, but doesn't?",
-  "What everyday frustration would you love to solve?",
-  "What would you build if there were no limitations?",
-  "What two unrelated things would you combine?",
-  "What's an idea you've never told anyone about?",
-];
 const GLYPHS = "▚▞▙▟#%&/\\<>*+=?01";
 
 /**
  * A LITTLE INSPIRATION // 01 — one question at a time. "Another thought" picks a
  * different one and prints it in with a short left-to-right scramble.
  */
-export function Inspiration() {
+export function Inspiration({ onChange }: { onChange?: (index: number) => void }) {
   const reduced = useReducedMotion();
   const [i, setI] = useState(0);
-  const [shown, setShown] = useState(PROMPTS[0]);
+  const [shown, setShown] = useState<string>(PROMPTS[0]);
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => { if (timer.current) cancelAnimationFrame(timer.current); }, []);
@@ -28,6 +22,7 @@ export function Inspiration() {
     let n = Math.floor(Math.random() * (PROMPTS.length - 1));
     if (n >= i) n++; // never the current one
     setI(n);
+    onChange?.(n);
     const target = PROMPTS[n];
     if (timer.current) cancelAnimationFrame(timer.current);
     if (reduced) return setShown(target);
