@@ -92,12 +92,22 @@ const tall = cam(WIDE.map((k) => TALL[k[0]] ?? k));
 
 export type Pose = { p: THREE.Vector3; d: THREE.Vector3; f: number };
 export function cameraAt(w: number, aspect: number, pose: Pose) {
-  const o = (aspect < 0.8 ? tall : wide)(w);
+  // turning a tablet, or dragging a window: from one framing to the other without a jump
+  const k = 1 - THREE.MathUtils.smoothstep(aspect, 0.78, 0.98);
+  const o = (k >= 1 ? tall : wide)(w);
   pose.p.set(o[1], o[2], o[3]);
-  pose.d.set(o[4], o[5], o[6]).normalize();
+  pose.d.set(o[4], o[5], o[6]);
+  let f = o[7];
+  if (k > 0 && k < 1) {
+    const t = tall(w);
+    pose.p.lerp(P.set(t[1], t[2], t[3]), k);
+    pose.d.lerp(P.set(t[4], t[5], t[6]), k);
+    f += (t[7] - f) * k;
+  }
+  pose.d.normalize();
   const minH = 20 + 10 * THREE.MathUtils.smoothstep(w, 0.24, 0.3); // keep at least this many degrees across
   const need = (Math.atan(Math.tan((minH * Math.PI) / 360) / aspect) * 360) / Math.PI;
-  pose.f = Math.min(Math.max(o[7], need), 72);
+  pose.f = Math.min(Math.max(f, need), 72);
 }
 
 /** The telephone never leaves the pedestal. */

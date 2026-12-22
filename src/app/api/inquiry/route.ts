@@ -94,13 +94,11 @@ export async function POST(req: Request) {
         kind: slip.kind,
         name: slip.name,
         email: slip.email,
-        company: slip.company || null,
         role: slip.role || null,
         project_type: slip.projectType || null,
         message: slip.message,
         budget: slip.budget || null,
         timeline: slip.timeline || null,
-        links: slip.links || null,
       })
       .select("number")
       .single();

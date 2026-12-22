@@ -174,13 +174,8 @@ export function HeroOverlay({ touch }: { touch: boolean }) {
       </div>
 
       {/* Bottom bar */}
-      <footer data-scroll="chrome" className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-6 p-(--grid-gutter)">
-        <div data-intro="chrome" className="flex items-center gap-3 whitespace-nowrap">
-          <span className="relative block h-8 w-px overflow-hidden bg-ash">
-            <span className="absolute inset-x-0 top-0 h-1/2 animate-[scrollcue_2.4s_var(--ease-expo)_infinite] bg-signal" />
-          </span>
-          <span data-scramble className={`${mono} text-fog`}>Scroll to dissect</span>
-        </div>
+      <footer data-scroll="chrome" className="absolute inset-x-0 bottom-0 flex items-end justify-end gap-6 p-(--grid-gutter)">
+        {/* (what lies below is said by components/guide/ScrollGuide) */}
         <div data-intro="chrome" className="text-right whitespace-nowrap">
           <p data-scramble className={`${mono} text-fog`}>{touch ? (
               "Swipe to rotate"

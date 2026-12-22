@@ -21,9 +21,9 @@ export function Rise({ text, from = 0 }: { text: string; from?: number }) {
 
 export function Opening({ show }: { show: boolean }) {
   return (
-    <p data-show={show} className="end-fade end-line absolute text-ink">
+    <p data-show={show} className="display end-fade end-line absolute text-ink">
       <span className="block">
-        <Rise text="somewhere," />
+        <Rise text="Somewhere," />
       </span>
       <span className="end-line-2 block">
         <Rise text="someone is listening." from={2} />
@@ -136,6 +136,26 @@ export function Call({ ringing, done, ready, onHold, onAnswer }: CallProps) {
   );
 }
 
+/** The receiver has come to rest, and the shop is not the end: said at once, and one press away. */
+export function Invitation({ show, missed, onGo }: { show: boolean; missed: boolean; onGo: () => void }) {
+  return (
+    <div data-show={show} inert={!show} className="end-fade end-invite absolute text-bone">
+      <p className="end-meta">{missed ? "one missed call. the line stayed open." : "connected."}</p>
+      <p className="display end-mind">
+        <span className="block">
+          <Rise text="Have something" from={1} />
+        </span>
+        <span className="block">
+          <Rise text="in mind?" from={3} />
+        </span>
+      </p>
+      <Ctl glyph="down" onClick={onGo}>
+        continue to connect
+      </Ctl>
+    </div>
+  );
+}
+
 type Props = Omit<CallProps, "ringing" | "done"> & {
   phase: Phase;
   /** The white room fills the screen. */
@@ -154,9 +174,7 @@ export function Runway({ phase, entered, missed, onSkip, ...call }: Props) {
       <Opening show={phase === "walk"} />
       <Call ringing={phase === "ring"} done={phase === "tip"} {...call} />
 
-      <div data-show={phase === "shop"} aria-hidden className="end-fade end-low absolute inset-x-0 bottom-0 p-(--grid-gutter)">
-        <p className="end-meta text-bone">{missed ? "one missed call. the line stayed open." : "connected."}</p>
-      </div>
+      <Invitation show={phase === "shop"} missed={missed} onGo={onSkip} />
 
       <div data-show={skip} inert={!skip} className={`end-fade end-skip absolute ${white ? "text-ink" : "text-bone"}`}>
         <Ctl glyph="down" onClick={onSkip}>

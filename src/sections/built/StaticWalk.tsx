@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { PROJECTS } from "@/content/projects";
+import { builtState } from "@/lib/builtState";
+import { Shortcut } from "@/components/guide/Shortcut";
 import { GLASS, ROOMS } from "./rooms";
 import { ScreenStill } from "./ScreenStill";
 import { Still } from "./Still";
@@ -37,13 +39,20 @@ export function StaticWalk({ onProject }: { onProject: (open: boolean) => void }
   }, [open]);
 
   useEffect(() => {
+    builtState.focus = open;
     onProject(open >= 0);
     if (open < 0) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, close, onProject]);
-  useEffect(() => () => onProject(false), [onProject]);
+  useEffect(
+    () => () => {
+      builtState.focus = -1;
+      onProject(false);
+    },
+    [onProject],
+  );
 
   return (
     <section id="work" aria-labelledby="built-title" className="relative overflow-hidden bg-void">
@@ -84,9 +93,7 @@ export function StaticWalk({ onProject }: { onProject: (open: boolean) => void }
                   The Built
                 </h2>
                 <p className="mt-4 max-w-[34ch] font-sans text-base leading-snug text-bone/75">Five projects, kept on television at the end of a long passage.</p>
-                <button type="button" onClick={() => cairn.current?.scrollIntoView({ block: "start", behavior: "instant" })} className="pointer-events-auto mt-3 py-2 font-sans text-base text-bone underline decoration-signal decoration-2 underline-offset-[0.35em] outline-none hover:text-signal focus-visible:text-signal">
-                  Go straight to the projects
-                </button>
+                <Shortcut onClick={() => cairn.current?.scrollIntoView({ block: "start", behavior: "instant" })} />
               </div>
             )}
 

@@ -4,6 +4,8 @@ import { Component, useEffect, useRef, useState, useSyncExternalStore, type Keyb
 import { HeroCanvas } from "@/components/canvas/SceneLoader";
 import { useHeroCapabilities } from "@/hooks/useHeroCapabilities";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { audio } from "@/lib/audio/engine";
+import { hero } from "@/lib/audio/hero";
 import { heroState, HERO_INTRO_EVENT } from "@/lib/heroState";
 import { boot, onBootDone, type BootTask } from "@/lib/boot";
 import { loadBustBuffer } from "@/lib/heroAssets";
@@ -60,6 +62,19 @@ export function Hero() {
     const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: "100px" });
     io.observe(el);
     return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const seat = audio.join(hero);
+    const tick = (_: number, ms: number) => {
+      const r = section.current!.getBoundingClientRect();
+      seat.tick(ms / 1000, heroState.introStarted && heroState.scroll < 0.9 && r.bottom > window.innerHeight * 0.9, r.bottom > -window.innerHeight);
+    };
+    gsap.ticker.add(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      seat.leave();
+    };
   }, []);
 
   // Mouse hover → look direction (window-wide, so overlay text doesn't block it).

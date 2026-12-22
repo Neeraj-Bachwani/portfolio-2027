@@ -7,6 +7,8 @@ import {
   useState,
   type PointerEvent,
 } from "react";
+import { audio } from "@/lib/audio/engine";
+import { desk, deskCue, unbuilt } from "@/lib/audio/unbuilt";
 import { gsap } from "@/lib/gsap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { Inspiration } from "./Inspiration";
@@ -208,6 +210,29 @@ export function Notebook() {
     draftKey.current = uuid();
   }, [text, history]);
 
+  // The table's sound: a pencil as fast as the hand, a sheet turned over, the stamp. Nothing for typing.
+  const travelled = useRef(0);
+  useEffect(() => {
+    const seat = audio.join(unbuilt);
+    const tick = (_: number, ms: number) => {
+      const r = wrap.current?.getBoundingClientRect();
+      if (!r) return;
+      const dt = Math.max(ms, 1) / 1000;
+      desk.pen += (travelled.current / dt - desk.pen) * (1 - Math.exp(-dt * 22));
+      if (!live.current || desk.pen < 0.004) desk.pen = 0;
+      travelled.current = 0;
+      const vh = window.innerHeight;
+      const seen = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+      desk.near = Math.min(1, Math.max(0, (seen / Math.min(vh, r.height || vh)) * 1.5 - 0.35));
+      seat.tick(dt, desk.near > 0, r.top < vh * 2.5 && r.bottom > -vh);
+    };
+    gsap.ticker.add(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      seat.leave();
+    };
+  }, []);
+
   const strokes = visible(history);
   const hasSketch = strokes.some((s) => s.kind === "ink");
   const note = text.trim();
@@ -309,6 +334,7 @@ export function Notebook() {
       const r = canvas.current!.getBoundingClientRect();
       if (Math.hypot((p.x - prev.x) * r.width, (p.y - prev.y) * r.height) < 1.2)
         continue;
+      travelled.current += Math.hypot(p.x - prev.x, (p.y - prev.y) * (r.height / r.width));
       L.stroke.pts.push(p);
       L.last = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp };
     }
@@ -395,7 +421,9 @@ export function Notebook() {
 
   // The archival stamp lands.
   useEffect(() => {
-    if (status.state !== "done" || !stamp.current || reducedMotion) return;
+    if (status.state !== "done" || !stamp.current) return;
+    const landed = window.setTimeout(() => deskCue("stamp"), reducedMotion ? 0 : 130);
+    if (reducedMotion) return () => clearTimeout(landed);
     const tl = gsap.timeline();
     tl.fromTo(
       stamp.current,
@@ -414,6 +442,7 @@ export function Notebook() {
       0.3,
     );
     return () => {
+      clearTimeout(landed);
       tl.kill();
     };
   }, [status, reducedMotion]);
@@ -422,6 +451,7 @@ export function Notebook() {
     setText("");
     setHistory([]);
     setStatus({ state: "idle" });
+    deskCue("leaf");
     setMode("write");
   };
 
@@ -462,7 +492,10 @@ export function Notebook() {
                   aria-selected={mode === m}
                   aria-controls={`nb-panel-${m}`}
                   disabled={done}
-                  onClick={() => setMode(m)}
+                  onClick={() => {
+                    if (m !== mode) deskCue("leaf");
+                    setMode(m);
+                  }}
                   className={`${mono} relative flex min-h-11 items-center gap-2 border-r border-ink px-4 transition-colors outline-none focus-visible:underline ${
                     mode === m ? "bg-ink text-paper" : "text-ash hover:text-ink"
                   }`}

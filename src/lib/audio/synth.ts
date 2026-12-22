@@ -346,6 +346,246 @@ function relay(): Wave {
   return one(level(x, 0.4), 32000);
 }
 
+// ---- the sculpture, the table, the shrine ----
+
+/**
+ * Several partials that never quite agree, each coming and going at its own
+ * pace. Frequencies are moved to the nearest one that closes the loop; the two
+ * sides are a beat apart.
+ */
+function drone(L: number, rate: number, parts: readonly (readonly [freq: number, gain: number, swells: number, depth: number])[], rms: number): Wave {
+  const side = (s: number) => {
+    const x = make(L, rate);
+    parts.forEach(([f, g, k, d], j) => {
+      const fr = (Math.round(f * L) + s * (1 + (j % 3))) / L;
+      for (let i = 0; i < x.length; i++) {
+        const t = i / rate;
+        const a = 1 - d + d * (0.5 + 0.5 * Math.sin((TAU * k * t) / L + j * 2.4 + s * 0.9)) ** 2;
+        x[i] += g * a * Math.sin(TAU * fr * t + j * 1.7);
+      }
+    });
+    return loud(x, rms);
+  };
+  return { rate, channels: [side(0), side(1)] };
+}
+/** A hollow bronze that has been struck long ago. */
+const chrome = () => drone(12, 22050, [[49, 0.4, 1, 0.3], [98.3, 0.4, 2, 0.5], [135.2, 0.55, 1, 0.6], [242, 0.5, 3, 0.7], [371, 0.36, 2, 0.8], [559, 0.27, 5, 0.9], [843, 0.16, 4, 0.9], [1269, 0.09, 7, 1]], 0.13);
+/** A wet finger on its rim. */
+const shimmer = () => drone(8, 32000, [[1187, 0.5, 3, 0.7], [1893, 0.5, 5, 0.8], [2741, 0.36, 4, 0.9], [3611, 0.24, 7, 0.9], [4877, 0.13, 9, 1]], 0.09);
+/** Something metal in the room that answers to the lamp. */
+const tines = () => drone(16, 22050, [[196.5, 0.4, 2, 0.9], [523, 0.4, 1, 1], [787, 0.3, 3, 1], [1411, 0.16, 2, 1], [2069, 0.08, 5, 1]], 0.08);
+/** Warm glass. */
+const tubes = () => drone(9, 22050, [[120, 0.5, 1, 0.2], [211, 0.4, 2, 0.5], [424, 0.34, 3, 0.7], [638, 0.22, 2, 0.8], [1277, 0.09, 5, 0.9]], 0.1);
+
+function tap(): Wave {
+  const x = make(1.6, 32000);
+  strike(x, 32000, 0.001, 1, [[135, 0.8, 0.9], [371, 0.5, 0.7], [559, 0.36, 0.55], [1269, 0.16, 0.3], [2741, 0.05, 0.12]]);
+  puff(x, 32000, 0, 0.012, 0.2, 700, 0.7, rng(6), (u) => (1 - u) ** 2);
+  return one(level(x, 0.5), 32000);
+}
+/** One hairline crack: a tick, a few splinters after it, and the plate ringing. */
+function glass(seed: number): Wave {
+  const rate = 44100;
+  const r = rng(seed * 17);
+  const x = make(0.9, rate);
+  const f = 1900 + 900 * r();
+  strike(x, rate, 0.001, 0.8, [[f, 0.5, 0.5], [f * 1.63, 0.6, 0.34], [f * 2.41, 0.42, 0.2], [f * 3.37, 0.24, 0.11]]);
+  puff(x, rate, 0, 0.004, 0.6, 5200, 0.7, r, (u) => (1 - u) ** 2);
+  for (let k = 0, t = 0.018; k < 6; k++, t += 0.012 + 0.07 * r() ** 2) {
+    const g = 3000 + 5200 * r();
+    strike(x, rate, t, 0.4 * 0.72 ** k, [[g, 0.6, 0.09], [g * 1.47, 0.35, 0.05]]);
+  }
+  return one(level(x, 0.5), rate);
+}
+/** Glyphs read out loud: held values, few of them, many gaps. */
+function bits(): Wave {
+  const rate = 22050;
+  const r = rng(77);
+  const x = make(2, rate);
+  const step = Math.floor(x.length / 72);
+  for (let s = 0; s < 72; s++) {
+    if (r() < 0.42) continue;
+    const f = 172.27 * [1, 1, 2, 3, 4, 6, 9][Math.floor(r() * 7)];
+    const a = Math.ceil(r() * 4) / 4;
+    const chop = r() < 0.4 ? 2 + Math.floor(r() * 3) : 1;
+    for (let i = 0; i < step; i++) {
+      const held = Math.floor(i / 6) * 6; // a coarse clock
+      const v = Math.round(Math.sin((TAU * f * held) / rate) * 3) / 3;
+      const u = i / step;
+      x[s * step + i] = v * a * Math.min(1, u * 14, (1 - u) * 14) * (Math.floor(u * chop * 2) % 2 && chop > 1 ? 0 : 1);
+    }
+  }
+  return one(loud(band(x, rate, 900, 0.45), 0.09), rate);
+}
+/** A room with paper in it. */
+function hush(): Wave {
+  const rate = 22050;
+  const side = (seed: number) => {
+    const n = noise(10 * rate, rng(seed));
+    const a = band(n, rate, (t) => 620 + 120 * Math.sin((TAU * t) / 10 + seed), 0.5);
+    const b = band(n, rate, 2900, 0.7);
+    for (let i = 0; i < a.length; i++) a[i] += b[i] * 0.16;
+    return loud(a, 0.06);
+  };
+  return { rate, channels: [side(51), side(52)] };
+}
+/** Graphite over the tooth of the paper. */
+function pencil(): Wave {
+  const rate = 32000;
+  const r = rng(61);
+  const x = make(2.4, rate);
+  const hiss = band(noise(x.length, r), rate, 3300, 0.8);
+  const body = band(noise(x.length, r), rate, 780, 1.3);
+  for (let t = 0; t < 2.4; t += 0.0045 + 0.006 * r()) strike(x, rate, t, 0.3 * r() ** 2, [[2100 + 2600 * r(), 0.6, 0.004]], true);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / rate;
+    x[i] += (hiss[i] * 0.6 + body[i] * 0.5) * (0.72 + 0.28 * Math.sin((TAU * 23 * t) / 2.4) * Math.sin((TAU * 9 * t) / 2.4 + 1));
+  }
+  return one(loud(x, 0.09), rate);
+}
+/** A sheet lifted, and laid down. */
+function leaf(seed: number): Wave {
+  const rate = 32000;
+  const r = rng(seed * 31);
+  const x = make(0.95, rate);
+  const env = (t: number) => Math.exp(-(((t - 0.2) / 0.11) ** 2)) + 0.6 * Math.exp(-(((t - 0.55) / 0.09) ** 2));
+  for (let t = 0.01; t < 0.8; t += 0.003 + 0.013 * r()) {
+    const a = env(t) * r() ** 2;
+    if (a > 0.01) strike(x, rate, t, a * 0.7, [[900 + 3400 * r(), 0.5, 0.012], [420 + 300 * r(), 0.4, 0.02]]);
+  }
+  const n = band(noise(x.length, r), rate, (t) => 1500 + 1700 * ramp(t, 0.05, 0.4), 0.8, false);
+  for (let i = 0; i < x.length; i++) x[i] += n[i] * env(i / rate) * 0.34;
+  puff(x, rate, 0.6, 0.09, 0.3, 240, 0.8, r);
+  return one(level(x, 0.5), rate);
+}
+/** Rubber, ink, a table underneath. */
+function stamp(): Wave {
+  const x = make(0.6, 32000);
+  const r = rng(19);
+  strike(x, 32000, 0.002, 1, [[84, 1, 0.16], [163, 0.7, 0.1], [342, 0.4, 0.06], [905, 0.2, 0.025]]);
+  puff(x, 32000, 0, 0.02, 0.5, 900, 0.6, r, (u) => (1 - u) ** 2);
+  puff(x, 32000, 0.13, 0.1, 0.08, 2100, 0.8, r);
+  return one(level(x, 0.7), 32000);
+}
+
+/** Old beams, taking weight. */
+function timber(seed: number): Wave {
+  const rate = 22050;
+  const r = rng(seed * 23);
+  const k = seed === 1 ? 1 : 0.78;
+  const x = make(2.6, rate);
+  slip(x, rate, 0.03, 1.15, 0.5, (u) => (9 + 15 * Math.sin(Math.PI * u) ** 2 + 3 * Math.sin(u * 23)) * k, [[147 * k, 0.8, 0.13], [312 * k, 0.7, 0.09], [688 * k, 0.4, 0.05], [1240 * k, 0.18, 0.025]], r);
+  slip(x, rate, 1.5, 0.34, 0.2, (u) => (26 - 12 * u) * k, [[205 * k, 0.8, 0.1], [455 * k, 0.5, 0.06]], r);
+  return one(level(x, 0.5), rate);
+}
+/** A picture tube at work: the mains, its overtones through a wooden box, and the raster under them. */
+function crt(): Wave {
+  const rate = 32000;
+  const x = make(4, rate);
+  const n = band(noise(x.length, rng(41)), rate, 5600, 1.2);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / rate;
+    let v = 0;
+    for (let k = 1; k <= 22; k++) {
+      const f = 60 * k;
+      const box = 1 / k ** 1.1 + 0.42 * Math.exp(-(((f - 480) / 130) ** 2)) + 0.16 * Math.exp(-(((f - 960) / 120) ** 2));
+      v += box * Math.sin(TAU * f * t + k * k * 0.7);
+    }
+    x[i] = v * (1 + 0.07 * Math.sin((TAU * 3 * t) / 4) + 0.04 * Math.sin((TAU * 7 * t) / 4)) + n[i] * 0.4 * (0.4 + 0.6 * Math.max(0, Math.sin(TAU * 60 * t)) ** 3);
+  }
+  return one(loud(x, 0.09), rate);
+}
+/** Between two stations. */
+function snow(): Wave {
+  const rate = 32000;
+  const side = (seed: number) => {
+    const r = rng(seed);
+    const n = noise(3 * rate, r);
+    const a = band(n, rate, 2300, 0.45);
+    const b = band(n, rate, 6200, 0.8);
+    for (let i = 0; i < a.length; i++) a[i] = (a[i] + b[i] * 0.5) * (0.86 + 0.14 * Math.sin((TAU * 60 * i) / rate));
+    for (let t = 0; t < 3; t += -Math.log(1 - r() * 0.98) / 26) strike(a, rate, t, 0.6 * r() ** 3, [[1400 + 2600 * r(), 0.8, 0.004]], true);
+    return loud(a, 0.1);
+  };
+  return { rate, channels: [side(43), side(44)] };
+}
+/** Interference: a few seconds of somebody else's broadcast that never becomes one. */
+function crackle(seed: number): Wave {
+  const rate = 32000;
+  const r = rng(seed * 47);
+  const x = make(1.5, rate);
+  const env = (t: number) => Math.sin(Math.PI * Math.min(1, t / 1.4)) ** 0.7;
+  const n = band(noise(x.length, r), rate, (t) => 1300 + 700 * Math.sin(t * 9 + seed), 2.2, false);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / rate;
+    x[i] = n[i] * 0.5 * env(t) * Math.max(0, Math.sin(t * 31 + seed) * Math.sin(t * 13)) ** 1.5;
+  }
+  for (let t = 0.02; t < 1.35; t += 0.01 + 0.12 * r() ** 2) strike(x, rate, t, env(t) * r() ** 2 * 0.6, [[1100 + 2900 * r(), 0.8, 0.005], [480, 0.3, 0.012]]);
+  return one(level(x, 0.45), rate);
+}
+/** A pile of sets coming on: the switch, the coil, the charge spreading over the glass. */
+function tubeOn(): Wave {
+  const rate = 32000;
+  const r = rng(53);
+  const x = make(2.6, rate);
+  strike(x, rate, 0.002, 0.8, [[310, 0.7, 0.05], [1040, 0.6, 0.025], [2400, 0.4, 0.012]]);
+  const n = band(noise(x.length, r), rate, (t) => 900 + 4200 * ramp(t, 0.1, 1.1), 0.9, false);
+  for (let i = 0, p = 0; i < x.length; i++) {
+    const t = i / rate;
+    p += (TAU * (60 + 34 * Math.exp(-t * 9))) / rate;
+    const thump = Math.exp(-t * 5) * ramp(t, 0.02, 0.06);
+    x[i] += (Math.sin(p) + 0.5 * Math.sin(p * 2) + 0.3 * Math.sin(p * 3)) * thump * 0.55;
+    x[i] += n[i] * 0.22 * ramp(t, 0.12, 0.5) * Math.exp(-Math.max(0, t - 0.5) * 2.6);
+  }
+  for (let t = 0.2; t < 1.5; t += 0.02 + 0.1 * r()) strike(x, rate, t, 0.12 * r() * (1.6 - t), [[3600 + 2500 * r(), 0.8, 0.003]]);
+  return one(level(x, 0.6), rate);
+}
+/** The channel selector: a drum of contacts falling into its next place. */
+function clunk(): Wave {
+  const rate = 32000;
+  const r = rng(59);
+  const x = make(0.5, rate);
+  strike(x, rate, 0.002, 0.34, [[720, 0.6, 0.02], [1880, 0.5, 0.01]]);
+  strike(x, rate, 0.046, 1, [[118, 0.9, 0.1], [262, 0.8, 0.08], [590, 0.6, 0.045], [1310, 0.45, 0.02], [2950, 0.25, 0.008]]);
+  strike(x, rate, 0.071, 0.3, [[340, 0.7, 0.05], [1520, 0.4, 0.014]]);
+  puff(x, rate, 0.045, 0.012, 0.35, 1600, 0.6, r, (u) => (1 - u) ** 2);
+  return one(level(x, 0.7), rate);
+}
+/** Two carriers sliding towards each other. The pitch between them falls until there is none. */
+function seek(): Wave {
+  const rate = 32000;
+  const L = 1.5;
+  const x = make(L, rate);
+  const n = band(noise(x.length, rng(67)), rate, (t) => 700 + 1700 * Math.abs(Math.sin(t * 5.2)), 2.4, false);
+  for (let i = 0, p = 0; i < x.length; i++) {
+    const t = i / rate;
+    const f = 1150 * Math.exp(-t * 2.7) * (1 + 0.16 * Math.sin(t * 17) * Math.exp(-t * 3));
+    p += (TAU * f) / rate;
+    const a = ramp(t, 0, 0.05) * (1 - ramp(t, 0.9, L));
+    x[i] = (Math.sin(p) * 0.4 + Math.sin(p * 2) * 0.1 + n[i] * 0.7) * a;
+  }
+  return one(level(x, 0.5), rate);
+}
+/** Found: a small contact, and the picture standing still. */
+function lock(): Wave {
+  const x = make(0.9, 32000);
+  strike(x, 32000, 0.001, 0.9, [[480, 0.6, 0.045], [1420, 0.6, 0.018], [3300, 0.3, 0.008]]);
+  strike(x, 32000, 0.012, 0.2, [[240, 0.7, 0.55], [480, 0.4, 0.4], [961, 0.18, 0.25]]);
+  return one(level(x, 0.5), 32000);
+}
+/** The receiver goes back: bakelite on bakelite, the plungers give, the bell is brushed. */
+function cradle(): Wave {
+  const rate = 44100;
+  const r = rng(73);
+  const x = make(1.5, rate);
+  const set = (t: number, a: number) => strike(x, rate, t, a, [[172, 1, 0.08], [430, 0.7, 0.05], [1130, 0.5, 0.026], [2210, 0.35, 0.016], [3700, 0.18, 0.009]]);
+  puff(x, rate, 0, 0.05, 0.08, 1500, 0.9, r, (u) => u * u);
+  set(0.05, 0.5);
+  set(0.094, 0.9);
+  strike(x, rate, 0.1, 0.03, GONGS[0]);
+  return one(level(x, 0.62), rate);
+}
+
 /** The sound of a place, as an impulse. `dark` is how fast the top goes. */
 function place(rate: number, seconds: number, dark: number, first: number, seed: number): Wave {
   const side = (s: number) => {
@@ -391,10 +631,37 @@ export const SOUNDS = {
   metalA: () => metal(1),
   metalB: () => metal(2),
   relay,
+  chrome,
+  shimmer,
+  tines,
+  tubes,
+  tap,
+  glassA: () => glass(1),
+  glassB: () => glass(2),
+  glassC: () => glass(3),
+  bits,
+  hush,
+  pencil,
+  leafA: () => leaf(1),
+  leafB: () => leaf(2),
+  stamp,
+  timberA: () => timber(1),
+  timberB: () => timber(2),
+  crt,
+  snow,
+  crackleA: () => crackle(1),
+  crackleB: () => crackle(2),
+  tubeOn,
+  clunk,
+  seek,
+  lock,
+  cradle,
   // (a convolver only takes impulses at the sound card's own rate)
   /** A white room without walls: bright, late, long. */
   room: (rate) => place(rate, 2.6, 1.6, 0.045, 70),
   /** Wood, paper and wet stone close by. */
   lane: (rate) => place(rate, 1.5, 5, 0.012, 80),
+  /** A long wooden hall full of paper. */
+  hall: (rate) => place(rate, 2.4, 3.6, 0.02, 90),
 } satisfies Record<string, (rate: number) => Wave>;
 export type SoundName = keyof typeof SOUNDS;

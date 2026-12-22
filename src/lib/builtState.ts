@@ -19,6 +19,12 @@ export const builtState = {
   arrive: 0,
   /** 0..1: how far the dial has been turned away from a station. The watched set loses its signal. */
   detune: 0,
+  /** 0 → 1 as the pile of televisions comes on. */
+  power: 0,
+  /** Where the visitor stands and looks, for the ears. */
+  ear: { x: -1.7, y: 0.4, z: 17.5, fx: 0.11, fy: 0.23, fz: -0.97 },
+  /** The photographs are on the page instead of the live scene. */
+  still: false,
   /** Reduced motion: live 3D, but nothing moves by itself (see lib/experience). */
   calm: false,
   /** True while the camera is held back by loading. */
@@ -28,6 +34,8 @@ export const builtState = {
 /** DOM boxes the scene pins over the five project screens. */
 export const builtDom = { screens: [] as (HTMLElement | null)[] };
 
+/** `arrive` at which a project's words begin, and its channel is heard to lock. */
+export const SETTLED = 0.62;
 /** Where the cairn can be used (camera progress). */
 export const CAIRN_RANGE = [0.615, 0.8] as const;
 /** Scroll position the project links jump to. */

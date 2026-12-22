@@ -3,10 +3,14 @@
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BuiltCanvas } from "@/components/canvas/SceneLoader";
 import { useHeroCapabilities } from "@/hooks/useHeroCapabilities";
+import { audio } from "@/lib/audio/engine";
+import { shrine } from "@/lib/audio/shrine";
 import { onBootDone } from "@/lib/boot";
 import { builtDom, builtState, BUILT_ROOM_EVENT, BUILT_SLOW_EVENT, CAIRN_STOP } from "@/lib/builtState";
 import { setExperience, useExperience, type Experience } from "@/lib/experience";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { jump } from "@/lib/jump";
+import { Shortcut } from "@/components/guide/Shortcut";
 import { ExperienceSetting } from "./ExperienceSetting";
 import { PROJECTS } from "@/content/projects";
 import { roomAt, ROOMS } from "./rooms";
@@ -47,6 +51,38 @@ function stillInView() {
   });
 }
 
+/** The four photographs, as places to stand: x, y, z, and the way they look. */
+const STANDS = [[-1.4, 0.6, 12.6, 0.12, 0.26, -0.96], [0.1, 1.5, -11.6, 0.11, 0.02, -0.99], [4.4, 0.85, -31.4, 0.32, 0.11, -0.93], [15.6, 1.1, -42.8, 0.73, 0.28, -0.63]];
+
+/** The shrine's sound, for whichever version is on the page. */
+function useShrineSound(isStatic: boolean) {
+  useEffect(() => {
+    builtState.still = isStatic;
+    if (isStatic) builtState.power = 1;
+    const seat = audio.join(shrine);
+    const tick = (_: number, ms: number) => {
+      const el = document.getElementById("work");
+      if (!el) return;
+      const vh = window.innerHeight;
+      const r = el.getBoundingClientRect();
+      if (isStatic) {
+        const k = Math.min(2.999, Math.max(0, -r.top / (vh * 0.86)));
+        const i = Math.floor(k);
+        const [a, b] = [STANDS[i], STANDS[i + 1]];
+        const v = a.map((x, j) => x + (b[j] - x) * (k - i));
+        builtState.shown = ROOMS[i].stop + (ROOMS[i + 1].stop - ROOMS[i].stop) * (k - i);
+        Object.assign(builtState.ear, { x: v[0], y: v[1], z: v[2], fx: v[3], fy: v[4], fz: v[5] });
+      }
+      seat.tick(ms / 1000, r.top < vh * 0.55 && r.bottom > vh * 0.45, r.top < vh * 2.5 && r.bottom > -vh);
+    };
+    gsap.ticker.add(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      seat.leave();
+    };
+  }, [isStatic]);
+}
+
 /**
  * THE_BUILT // 03: a walk through one continuous place. Threshold, passage,
  * cairn, receiver gate. The live 3D is the work and is offered to everyone;
@@ -62,6 +98,7 @@ export function Built() {
   const blocked = caps.webgl === false || failed;
   const mode: Experience = blocked ? "static" : value;
   const isStatic = mode === "static";
+  useShrineSound(isStatic);
 
   useEffect(() => {
     const on = () => setSlow(true);
@@ -210,7 +247,7 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
 
   const toCairn = () => {
     const el = section.current!;
-    window.scrollTo({ top: el.offsetTop + (el.offsetHeight - window.innerHeight) * CAIRN_STOP, behavior: "instant" });
+    jump(el.getBoundingClientRect().top + window.scrollY + (el.offsetHeight - window.innerHeight) * CAIRN_STOP);
   };
 
   useGSAP(
@@ -261,9 +298,7 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
             The Built
           </h2>
           <p className="mt-4 max-w-[34ch] font-sans text-base leading-snug text-bone/75">Five projects, kept on television at the end of a long passage.</p>
-          <button type="button" onClick={toCairn} className="mt-3 py-2 font-sans text-base text-bone underline decoration-signal decoration-2 underline-offset-[0.35em] outline-none hover:text-signal focus-visible:text-signal">
-            Go straight to the projects
-          </button>
+          <Shortcut onClick={toCairn} />
         </div>
         </div>
 

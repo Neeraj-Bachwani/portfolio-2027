@@ -4,23 +4,21 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Ctl } from "@/components/ui/Ctl";
 import { BUDGETS, EMPTY, KINDS, LIMITS, LINES, PROJECT_TYPES, readSlip, TIMELINES, type Errors, type Field, type Kind, type Slip } from "@/lib/inquiry";
 
-const NUMERALS = ["一", "二", "三", "四", "五", "六", "七", "八", "九"];
+const NUMERALS = ["一", "二", "三", "四", "五", "六"];
 const PRINT: Record<Field, { label: string; jp: string; hint?: string }> = {
   name: { label: "Name", jp: "氏名" },
   email: { label: "Email", jp: "返信先" },
-  company: { label: "Company", jp: "会社" },
   role: { label: "Role", jp: "職種" },
   projectType: { label: "What is it", jp: "品目" },
   message: { label: "Description", jp: "内容" },
   budget: { label: "Budget, CAD", jp: "予算", hint: "An estimate. It doesn't commit you to anything." },
   timeline: { label: "Timeline", jp: "納期" },
-  links: { label: "Links", jp: "参考", hint: "References, a brief, a listing. One per line." },
 };
-const ASK: Record<Kind, string> = { project: "What should exist that doesn't yet?", job: "What would I be doing, and with whom?", collab: "What are you making, and where do I come in?", message: "Say anything." };
+const ASK: Record<Kind, string> = { project: "What should exist that doesn't yet? Links are welcome.", job: "What would I be doing, and with whom? Links are welcome.", collab: "What are you making, and where do I come in? Links are welcome.", message: "Say anything." };
 const TROUBLE: Record<string, string> = {
   rate_limited: "You have sent a few slips already. Wait ten minutes, then send this one.",
   full: "The shop has taken all it can today. Your words are still here: try again tomorrow.",
-  too_large: "That is longer than the slip can hold. Shorten the description or the links.",
+  too_large: "That is longer than the slip can hold. Shorten the description.",
   offline: "The order desk isn't connected right now. Your words are still here.",
   network: "The line dropped before the slip arrived. Check your connection and send it again.",
   default: "The slip didn't go through. Nothing was lost: send it again.",
@@ -137,7 +135,7 @@ export function OrderSlip() {
     const error = errors[field];
     const note = [error && `${fid}-e`, p.hint && `${fid}-h`].filter(Boolean).join(" ") || undefined;
     const options = field === "projectType" ? PROJECT_TYPES : field === "budget" ? BUDGETS : field === "timeline" ? TIMELINES : null;
-    const long = field === "message" || field === "links";
+    const long = field === "message";
     const common = {
       id: fid,
       name: field,
@@ -166,9 +164,9 @@ export function OrderSlip() {
         {options ? (
           <Choices name={field} options={options} value={slip[field]} onPick={(v) => put(field, v)} describedBy={note} />
         ) : long ? (
-          <textarea {...common} rows={field === "message" ? 5 : 2} maxLength={LIMITS[field as "message" | "links"]} placeholder={field === "message" ? ASK[slip.kind] : undefined} onChange={(e) => put(field, e.target.value)} className="slip-input slip-long" />
+          <textarea {...common} rows={3} maxLength={LIMITS.message} placeholder={ASK[slip.kind]} onChange={(e) => put(field, e.target.value)} className="slip-input slip-long" />
         ) : (
-          <input {...common} type={field === "email" ? "email" : "text"} inputMode={field === "email" ? "email" : undefined} autoComplete={field === "email" ? "email" : field === "name" ? "name" : field === "company" ? "organization" : "off"} maxLength={LIMITS[field as "name"]} onChange={(e) => put(field, e.target.value)} className="slip-input" />
+          <input {...common} type={field === "email" ? "email" : "text"} inputMode={field === "email" ? "email" : undefined} autoComplete={field === "email" ? "email" : field === "name" ? "name" : "off"} maxLength={LIMITS[field as "name"]} onChange={(e) => put(field, e.target.value)} className="slip-input" />
         )}
         {p.hint && (
           <p id={`${fid}-h`} className="slip-hint">
@@ -273,10 +271,10 @@ export function OrderSlip() {
               <p role="alert" className="slip-error">
                 {trouble}
               </p>
+              <p className="slip-small">Your details are kept privately and only used to answer you.</p>
             </div>
           </form>
         )}
-        <p className="slip-small">Your details are kept privately and only used to answer you.</p>
       </div>
     </section>
   );

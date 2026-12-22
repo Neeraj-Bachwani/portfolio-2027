@@ -14,25 +14,28 @@ export const PROJECT_TYPES = ["Creative website or web experience", "Mobile appl
 export const BUDGETS = ["Under $1,000", "$1,000–$3,000", "$3,000–$5,000", "$5,000–$10,000", "$10,000+", "Not sure yet"] as const;
 export const TIMELINES = ["As soon as possible", "Within a month", "Within 1–3 months", "Flexible", "Not sure yet"] as const;
 
-export const LIMITS = { name: 100, email: 254, company: 120, role: 140, message: 4000, links: 1000 } as const;
+export const LIMITS = { name: 100, email: 254, role: 140, message: 4000 } as const;
 export const STATUSES = ["new", "in_progress", "replied", "closed"] as const;
 
-export type Field = "name" | "email" | "company" | "role" | "projectType" | "message" | "budget" | "timeline" | "links";
+export type Field = "name" | "email" | "role" | "projectType" | "message" | "budget" | "timeline";
 export type Slip = { kind: Kind } & Record<Field, string>;
-export const EMPTY: Slip = { kind: "project", name: "", email: "", company: "", role: "", projectType: "", message: "", budget: "", timeline: "", links: "" };
+export const EMPTY: Slip = { kind: "project", name: "", email: "", role: "", projectType: "", message: "", budget: "", timeline: "" };
 
 type Row = { field: Field; optional?: boolean };
-/** Which lines are printed on the slip for each kind of inquiry, in order. */
+/**
+ * Which lines are printed on the slip for each kind of inquiry, in order.
+ * Companies and links belong in the description now; older slips keep theirs (THE_ARCHIVE still shows both).
+ */
 export const LINES: Record<Kind, readonly Row[]> = {
-  project: [{ field: "name" }, { field: "email" }, { field: "company", optional: true }, { field: "projectType" }, { field: "message" }, { field: "budget" }, { field: "timeline" }, { field: "links", optional: true }],
-  job: [{ field: "name" }, { field: "email" }, { field: "company" }, { field: "role" }, { field: "message" }, { field: "links", optional: true }],
-  collab: [{ field: "name" }, { field: "email" }, { field: "message" }, { field: "timeline", optional: true }, { field: "links", optional: true }],
+  project: [{ field: "name" }, { field: "email" }, { field: "projectType" }, { field: "message" }, { field: "budget" }, { field: "timeline" }],
+  job: [{ field: "name" }, { field: "email" }, { field: "role" }, { field: "message" }],
+  collab: [{ field: "name" }, { field: "email" }, { field: "message" }, { field: "timeline", optional: true }],
   message: [{ field: "name" }, { field: "email" }, { field: "message" }],
 };
 
 const CHOICES: Partial<Record<Field, readonly string[]>> = { projectType: PROJECT_TYPES, budget: BUDGETS, timeline: TIMELINES };
 const EMAIL = /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@.<>(),;:"\\[\]]{2,}$/;
-const ONE_LINE: readonly Field[] = ["name", "email", "company", "role"];
+const ONE_LINE: readonly Field[] = ["name", "email", "role"];
 
 /** Keeps line breaks; drops control and invisible formatting characters. */
 export const clean = (s: string) =>
@@ -70,11 +73,9 @@ export function readSlip(raw: Slip): { slip: Slip; errors: Errors } {
 const MISSING: Record<Field, string> = {
   name: "Write your name.",
   email: "Write an address for the reply.",
-  company: "Write the company's name.",
   role: "Write the role.",
   projectType: "Circle the closest one.",
   message: "Write what this is about.",
   budget: "Circle one. “Not sure yet” is fine.",
   timeline: "Circle one. “Not sure yet” is fine.",
-  links: "Add a link, or leave it empty.",
 };

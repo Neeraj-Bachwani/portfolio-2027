@@ -29,6 +29,18 @@ function Links({ text }: { text: string }) {
   );
 }
 
+/** The description may carry links too, since the slip has no line of its own for them any more. */
+const withLinks = (text: string) =>
+  text.split(/(https?:\/\/[^\s"'<>]+[^\s"'<>.,;:!?)])/i).map((t, i) =>
+    i % 2 ? (
+      <a key={i} href={t} target="_blank" rel="noreferrer noopener nofollow" className="break-all underline decoration-signal underline-offset-4">
+        {t}
+      </a>
+    ) : (
+      t
+    ),
+  );
+
 export function InquiryList({ inquiries }: { inquiries: Inquiry[] }) {
   const [confirm, setConfirm] = useState<Purging>(null);
   const [notice, setNotice] = useState<{ bad: boolean; text: string } | null>(null);
@@ -104,7 +116,7 @@ function Row({ q, onError, onPurge }: { q: Inquiry; onError: (t: string) => void
             ))}
           </dl>
         )}
-        <p className="mt-4 max-w-[68ch] whitespace-pre-wrap break-words font-sans text-[0.98rem] leading-relaxed text-bone">{q.message}</p>
+        <p className="mt-4 max-w-[68ch] whitespace-pre-wrap break-words font-sans text-[0.98rem] leading-relaxed text-bone">{withLinks(q.message)}</p>
         {q.links && <Links text={q.links} />}
         {note && <NoteEditor id={q.id} initial={q.note} save={saveInquiryNote} onError={onError} onEmptyClose={() => setNote(false)} className="mt-5 max-w-[68ch]" />}
       </div>

@@ -14,6 +14,8 @@ export const endState = {
   hold: 0,
   /** True while the call is carrying the visitor down. */
   riding: false,
+  /** The page has scrolled out of the section: whatever the camera was still catching up with is over. */
+  left: false,
   answered: false,
   calm: false,
   pointer: { x: 0, y: 0 },
@@ -37,7 +39,7 @@ export const END_EVENT = "end:loaded";
 export const END_SLOW_EVENT = "end:slow";
 
 /** An answered call: seconds → w. The receiver is lifted, held for a silent moment, goes over the edge, drops, is caught. */
-const RIDE: readonly (readonly [number, number])[] = [[0, STOP.call], [0.5, 0.236], [1.25, 0.2445], [1.75, 0.257], [2.15, 0.274], [2.6, 0.3], [3.05, 0.332], [3.6, 0.38], [4.4, 0.46], [5.2, 0.55], [6.1, 0.65], [6.9, 0.715], [8, 0.78], [10, STOP.store]];
+const RIDE: readonly (readonly [number, number])[] = [[0, STOP.call], [0.5, 0.236], [1.25, 0.2445], [1.75, 0.257], [2.15, 0.274], [2.6, 0.3], [3.05, 0.332], [3.6, 0.38], [4.4, 0.46], [5.2, 0.55], [6.1, 0.65], [6.8, 0.72], [7.6, 0.782], [8.9, STOP.store]];
 export const RIDE_SECONDS = RIDE[RIDE.length - 1][0];
 export function rideAt(t: number) {
   let i = 0;

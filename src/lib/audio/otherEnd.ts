@@ -2,14 +2,7 @@ import world from "@/components/canvas/end/world.json";
 import { endState, STOP } from "@/lib/endState";
 import { ring, RING, ringPhase } from "@/lib/ring";
 import type { Score, Stage } from "./engine";
-import type { SoundName } from "./synth";
-
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const ramp = (x: number, a: number, b: number) => {
-  const t = clamp((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
+import { clamp, kit, mix, pick, ramp } from "./kit";
 
 /** How near the visitor is to the ringing telephone: 0 in the shrine's gate, 1 in front of it. Written by the section. */
 export const approach = { value: 0 };
@@ -32,40 +25,10 @@ const SIGNS = [at(-2.4, -3.4, 4.6), at(2.5, -5, 5.5), at(-1.6, 1, 6.5)];
  * sounds like it looks.
  */
 export const otherEnd: Score = {
-  sounds: ["ringA", "ringB", "lift", "notch", "whirr", "room", "zip", "rattle", "air", "low", "taut", "creakA", "creakB", "wind", "fan", "hum", "clothA", "clothB", "dripA", "dripB", "dripC", "metalA", "metalB", "relay", "lane"],
+  sounds: ["ringA", "ringB", "lift", "notch", "whirr", "room", "zip", "rattle", "air", "low", "taut", "creakA", "creakB", "wind", "fan", "hum", "clothA", "clothB", "dripA", "dripB", "dripC", "metalA", "metalB", "relay", "lane", "cradle"],
   open(stage: Stage) {
     const { ctx } = stage;
-    const fine = !window.matchMedia("(pointer: coarse)").matches;
-    const gain = (v: number, to: AudioNode) => {
-      const g = stage.node(ctx.createGain());
-      g.gain.value = v;
-      g.connect(to);
-      return g;
-    };
-    const place = (p: readonly [number, number, number], to: AudioNode, ref: number) => {
-      const n = stage.node(ctx.createPanner());
-      n.panningModel = fine ? "HRTF" : "equalpower";
-      n.distanceModel = "inverse";
-      n.refDistance = ref || 1;
-      n.rolloffFactor = ref ? 1 : 0; // 0: only its direction, somebody else sets how loud
-      move(n, p[0], p[1], p[2]);
-      n.connect(to);
-      return n;
-    };
-    const move = (n: PannerNode, x: number, y: number, z: number) => {
-      if (n.positionX) {
-        n.positionX.value = x;
-        n.positionY.value = y;
-        n.positionZ.value = z;
-      } else n.setPosition(x, y, z);
-    };
-    const echo = (name: SoundName, to: AudioNode) => {
-      const c = stage.node(ctx.createConvolver());
-      c.buffer = stage.buffer(name);
-      c.connect(to);
-      return c;
-    };
-    const set = (p: AudioParam, v: number, tc = 0.08) => p.setTargetAtTime(v, ctx.currentTime, tc);
+    const { set, gain, move, place, echo, listen } = kit(stage);
     const { world: W, touch: T } = stage.out;
 
     // the bell: through the wall first, then in the room
@@ -108,7 +71,6 @@ export const otherEnd: Score = {
     const signs = SIGNS.map((p) => spot(p, 2.4));
     const cordAt = spot([1.55, 2.2, 3], 2.4);
 
-    const pick = <X,>(xs: readonly X[]) => xs[Math.floor(Math.random() * xs.length)];
     /** Things that happen by themselves now and then: [seconds between, what]. */
     const chance = [
       { next: 1, every: [2.2, 6.5], do: () => stage.play(pick(["dripA", "dripB", "dripC"] as const), pick(drips), { gain: mix(0.25, 0.6, Math.random()), rate: mix(0.86, 1.15, Math.random()) }) },
@@ -125,29 +87,13 @@ export const otherEnd: Score = {
     let creaked = 0;
     let out = 0;
     let turn = 0;
-    const ear = ctx.listener;
+    let up = 0;
 
     return {
       tick(dt: number) {
         const w = endState.shown;
         const now = ctx.currentTime;
-        const { x, y, z, fx, fy, fz } = endState.ear;
-        if (ear.positionX) {
-          set(ear.positionX, x, 0.03);
-          set(ear.positionY, y, 0.03);
-          set(ear.positionZ, z, 0.03);
-          // the way we look; when that is straight down, "up" is what lies ahead
-          const h = Math.hypot(fx, fz) || 1e-3;
-          set(ear.forwardX, fx, 0.03);
-          set(ear.forwardY, fy, 0.03);
-          set(ear.forwardZ, fz, 0.03);
-          set(ear.upX, (-fx * fy) / h, 0.03);
-          set(ear.upY, h, 0.03);
-          set(ear.upZ, (-fz * fy) / h, 0.03);
-        } else {
-          ear.setPosition(x, y, z);
-          ear.setOrientation(fx, fy, fz, 0, 1, 0);
-        }
+        listen();
 
         // ---- the bell ----
         const n = approach.value;
@@ -183,15 +129,18 @@ export const otherEnd: Score = {
 
         // ---- the fall: only as loud as it is fast ----
         speed = mix(speed, Math.abs(w - last) / Math.max(dt, 1e-3), 1 - Math.exp(-dt * 9));
+        // reeled in rather than let go: the same cord, slower, closer to the ear, with less air
+        up = mix(up, w < last - 1e-5 ? 1 : w > last + 1e-5 ? 0 : up, 1 - Math.exp(-dt * 7));
+        if (last > 0.229 && w <= 0.229 && last - w < 0.05) stage.play("cradle", hands, { gain: 0.8, slot: "cradle" });
         last = w;
         const v = endState.calm ? 0 : clamp(speed / 0.1, 0, 1.25);
         const drop = ramp(w, 0.252, 0.285) * (1 - ramp(w, 0.655, 0.67));
         const r = endState.receiver;
         move(fall, r.x, r.y, r.z);
-        set(zip.gain.gain, drop * v * mix(1, 0.3, ramp(w, 0.34, 0.5)) * 1.15);
-        set(zip.src.playbackRate, 0.62 + 0.62 * v);
-        set(rattle.gain.gain, drop * v * 0.5);
-        set(air.gain.gain, drop * v ** 1.5 * 0.42 * ramp(w, 0.27, 0.34), 0.14);
+        set(zip.gain.gain, drop * v * mix(1, 0.3, ramp(w, 0.34, 0.5)) * 1.15 * mix(1, 0.62, up));
+        set(zip.src.playbackRate, (0.62 + 0.62 * v) * mix(1, 0.76, up));
+        set(rattle.gain.gain, drop * v * 0.5 * mix(1, 0.4, up));
+        set(air.gain.gain, drop * v ** 1.5 * 0.42 * ramp(w, 0.27, 0.34) * mix(1, 0.5, up), 0.14);
         set(air.src.playbackRate, 0.72 + 0.5 * v, 0.2);
         // the place below is heard before it is seen
         const deep = ramp(w, 0.268, 0.36) * (1 - ramp(w, 0.6, 0.76));
@@ -202,7 +151,7 @@ export const otherEnd: Score = {
         move(cordAt, r.x, r.y + 0.6, r.z);
         if (endState.caught !== caught) {
           caught = endState.caught;
-          stage.play("taut", cordAt, { gain: 0.5 + 0.5 * clamp(endState.pull) });
+          if (up < 0.5) stage.play("taut", cordAt, { gain: 0.5 + 0.5 * clamp(endState.pull) });
           creaked = now;
         }
         const d = Math.sign(s.v);

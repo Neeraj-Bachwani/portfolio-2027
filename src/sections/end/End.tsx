@@ -17,7 +17,7 @@ import { Still } from "@/sections/built/Still";
 import { Contact } from "./Contact";
 import { Credits } from "./Credits";
 import { OrderSlip } from "./OrderSlip";
-import { Call, Ident, Opening, Runway, type Phase } from "./Runway";
+import { Call, Ident, Invitation, Opening, Runway, type Phase } from "./Runway";
 import { STILLS } from "./stills";
 
 /** If the GPU context or the runtime fails, the photographs take over. */
@@ -89,7 +89,9 @@ export function End() {
   const here = useRef(false);
   const held = useRef(false);
   const ride = useRef(-1);
+  const began = useRef(0);
   const answeredAt = useRef(0);
+  const quiet = useRef(0);
   const curve = useRef<[number, number][]>([]);
 
   useEffect(() => onBootDone(() => setBooted(true)), []);
@@ -156,7 +158,9 @@ export function End() {
     const c = top(con);
     const o = top(ord);
     const e = top(end);
-    curve.current = [[a, 0], [c - vh, 1], [c, 2], [Math.max(c + 1, o - vh * 0.75), 2], [o + vh * 0.1, 3], [Math.max(o + vh * 0.1 + 1, e - vh * 0.6), 3], [e + vh * 0.5, 4], [e + vh * 1.5, 5]];
+    // The walk in, the fall, and only a breath in front of the shop before the page goes on.
+    const legs = c - vh - a;
+    curve.current = [[a, 0], [a + legs * 0.32, STOP.call], [a + legs * 0.93, STOP.store], [c - vh, 1], [c, 2], [Math.max(c + 1, o - vh * 0.75), 2], [o + vh * 0.1, 3], [Math.max(o + vh * 0.1 + 1, e - vh * 0.6), 3], [e + vh * 0.5, 4], [e + vh * 1.5, 5]];
   }, []);
   const toScroll = useCallback((w: number) => {
     const c = curve.current;
@@ -179,8 +183,15 @@ export function End() {
           }
       if (ride.current < 0) endState.w = w;
     };
+    let wide = window.innerWidth;
     const refresh = () => {
+      const w = endState.w;
+      const turned = wide !== window.innerWidth;
+      wide = window.innerWidth;
       measure();
+      // The page has another length now: stay at the same place in the act, not at the same pixel.
+      // (A phone's toolbar only changes the height, in the middle of a swipe. That is left alone.)
+      if (turned && here.current && w > 0 && w < 1 && ride.current < 0) jump(toScroll(w));
       read();
     };
     const st = ScrollTrigger.create({ trigger: section.current, start: "top bottom", end: "bottom top", onUpdate: read, onRefresh: refresh });
@@ -208,7 +219,7 @@ export function End() {
     setRinging(false); // before anything else moves
     if (!live) return jump(top(at("shop")!));
     if (calm) return jump(toScroll(STOP.store));
-    ride.current = rideFrom(Math.max(STOP.call, endState.shown));
+    ride.current = began.current = rideFrom(Math.max(STOP.call, endState.shown));
     endState.riding = true;
   }, [live, calm, toScroll]);
 
@@ -234,6 +245,7 @@ export function End() {
       const vh = window.innerHeight;
       const el = root.getBoundingClientRect();
       const above = el.top > 0;
+      endState.left = el.top > vh * 0.6 || el.bottom < 0;
       if (!live) endState.shown = above ? 0 : stillAt(-el.top / vh, endState.w);
       const w = above ? 0 : endState.shown;
 
@@ -241,7 +253,9 @@ export function End() {
       // Put the receiver back (by going back up) and they try again.
       if (endState.answered && !endState.riding && Math.max(w, endState.w) < 0.222 && performance.now() - answeredAt.current > 500) endState.answered = false;
       const gate = el.top < vh * 1.02 || (el.top < vh * 1.7 && builtState.scroll > (ring.on ? 0.945 : 0.962));
-      setRinging(gate && el.bottom > 0 && !endState.answered && !endState.riding && w < STOP.call + 0.0015);
+      if (!above && w > STOP.call + 0.004) quiet.current = performance.now() + 1700; // put back: a moment's peace, then they try again
+      if (held.current) quiet.current = 0; // whoever picks up doesn't have to wait for it
+      setRinging(gate && performance.now() > quiet.current && el.bottom > 0 && !endState.answered && !endState.riding && w < STOP.call + 0.0015);
       endState.strike = striking() ? 1 : 0;
       const m = ring.on ? (endState.strike ? "strike" : "rest") : "";
       if (m !== mark) {
@@ -274,7 +288,7 @@ export function End() {
         if (endState.hold >= 1) answer();
       }
       root.style.setProperty("--hold", endState.riding ? "1" : endState.hold.toFixed(3));
-      const next: Phase = el.top > vh * 0.25 || (live && w < 0.028) ? "far" : w < 0.128 ? "walk" : w < STOP.call + 0.0015 && !endState.riding ? "ring" : w < 0.335 ? "tip" : w < 0.79 ? "fall" : w < 1.12 ? "shop" : "past";
+      const next: Phase = el.top > vh * 0.25 || (live && w < 0.028) ? "far" : w < 0.128 ? "walk" : w < STOP.call + 0.0015 && !endState.riding ? "ring" : w < 0.335 ? "tip" : w < 0.735 ? "fall" : w < 1.12 ? "shop" : "past";
       if (next !== was) {
         was = next;
         setPhase(next);
@@ -323,12 +337,14 @@ export function End() {
   useEffect(() => {
     if (!live) return;
     const free = () => ride.current >= 0 && stop();
+    // The last of a scroll that was already on its way down is not a wish to stop.
+    const onWheel = (e: WheelEvent) => void (e.deltaY > 0 && ride.current - began.current < 1.5 ? 0 : free());
     const onKey = (e: KeyboardEvent) => ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Escape", "Tab", " "].includes(e.key) && free();
-    window.addEventListener("wheel", free, { passive: true });
+    window.addEventListener("wheel", onWheel, { passive: true });
     window.addEventListener("touchmove", free, { passive: true });
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("wheel", free);
+      window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchmove", free);
       window.removeEventListener("keydown", onKey);
     };
@@ -406,8 +422,10 @@ export function End() {
           <div className="h-svh">
             <Still room={STILLS.well} alt={STILLS.well.alt} />
           </div>
-          <div data-end="shop" className="h-svh">
+          <div data-end="shop" className="relative h-svh">
             <Still room={STILLS.store} alt={STILLS.store.alt} />
+            <div aria-hidden className="end-floor absolute inset-0" />
+            <Invitation show missed={false} onGo={() => go("contact")} />
           </div>
         </div>
       )}

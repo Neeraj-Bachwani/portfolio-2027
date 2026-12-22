@@ -314,7 +314,7 @@ export class BuiltWorld {
     // the cairn wakes up when someone comes near
     const wake = w > 0.535 ? 1 : w < 0.48 ? 0 : Math.sign(this.power);
     this.power = calm ? 1 : clamp(this.power + (wake ? 0.42 : -0.9) * dt, 0, 1); // calm: already on, so no switch-on flash
-    S.uPower.value = this.power;
+    S.uPower.value = st.power = this.power;
     let any = 0;
     for (let i = 0; i < 5; i++) {
       const on = st.hover === i || st.focus === i ? 1 : 0;
@@ -381,6 +381,8 @@ export class BuiltWorld {
       cam.updateProjectionMatrix();
     }
     cam.updateMatrixWorld();
+    cam.getWorldDirection(this.v);
+    Object.assign(st.ear, { x: cam.position.x, y: cam.position.y, z: cam.position.z, fx: this.v.x, fy: this.v.y, fz: this.v.z });
 
     // air
     const r = smoothstep(w, 0.8, 0.9);

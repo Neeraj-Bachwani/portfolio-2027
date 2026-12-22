@@ -341,7 +341,7 @@ export class EndWorld {
     wall.position.set(ped.x, H - 10, -BRINK);
     wall.material.uniforms.uPedX.value = ped.x;
     this.mesh(new THREE.BoxGeometry(PED.w, 20, 0.06), mat.pillar(), this.room).position.set(ped.x, H - 10, -BRINK + 0.029);
-    this.sky = this.mesh(new THREE.SphereGeometry(140, 32, 16), mat.roomSky(), this.room);
+    this.sky = this.mesh(new THREE.SphereGeometry(120, 32, 16), mat.roomSky(), this.room);
     this.sky.position.set(ped.x, H, ped.z);
     this.sky.renderOrder = -2;
   }
@@ -489,20 +489,32 @@ export class EndWorld {
     // where we are: follows the scroll, waits for loading, blanks over long jumps
     let want = Math.min(st.w, st.limit < 1 ? Math.min(st.limit, STOP.call) : st.limit);
     if (calm && want > 0.24 && want < STOP.store) want = CALM_STOPS.findLast((s) => s <= want + 0.02) ?? want;
+    // Scrolling, however fast, is travelled: down, and up again through the same places. Only a page that
+    // jumps (a link, the End key, the menu), or one that has left this place behind, fades instead.
     const gap = Math.abs(want - st.shown);
-    const fall = st.shown > 0.24 && st.shown < 0.8;
-    if (gap > (calm ? (want > 1 ? 0.5 : 0.045) : st.shown > 1 || want > 1.3 ? 1.6 : 0.34)) this.cut = true;
+    const leap = Math.abs(want - this.wanted);
+    this.wanted = want;
+    if (calm ? gap > (want > 1 ? 0.5 : 0.045) : (leap > (want > 1.1 && st.shown > 1.1 ? 1.2 : 0.3) && gap > 0.2) || (st.left && gap > 0.05)) this.cut = true;
     if (this.cut) {
       this.lit = damp(this.lit, 0, 11, dt);
       if (this.lit < 0.03) {
         st.shown = want;
         this.cut = false;
+        this.pace = 0;
         this.settle();
       }
     } else {
-      const step = damp(st.shown, want, calm ? 30 : st.riding ? 16 : 8, dt) - st.shown;
-      const top = (want > 1 && st.shown > 0.95 ? 1.5 : fall ? 0.3 : 0.24) * dt;
-      st.shown += calm ? step : clamp(step, -top, top);
+      if (calm) st.shown = damp(st.shown, want, 30, dt);
+      else {
+        // The camera has weight: it gathers speed and loses it, and never outruns what falls beside it.
+        const top = lerp(want < st.shown ? 0.2 : 0.26, 1.6, smoothstep(st.shown, 0.9, 1.15)); // rising takes longer than falling
+        const go = clamp((damp(st.shown, want, st.riding ? 16 : 8, dt) - st.shown) / Math.max(dt, 1e-4), -top, top);
+        this.pace = st.riding ? go : damp(this.pace, go, 11, dt);
+        const next = st.shown + this.pace * dt;
+        const over = (want - st.shown) * (want - next) <= 0;
+        if (over) this.pace = 0;
+        st.shown = over ? want : next;
+      }
       this.lit = damp(this.lit, st.limit > 0 ? 1 : 0, calm ? 6 : 3, dt);
     }
     const w = st.shown;
@@ -573,8 +585,9 @@ export class EndWorld {
     const M = phone.matrixWorld;
 
     // the dial winds up while the key is held, and runs back by itself
-    const wind = st.riding || (st.answered && w > 0.24) ? Math.max(0, 1 - Math.max(0, w - 0.226) / 0.03) : st.hold;
-    this.wheel.quaternion.setFromAxisAngle(AXIS, -5.55 * wind);
+    // (only an answered call winds it: on the way back up it is already at rest)
+    this.wound = st.riding ? Math.max(0, 1 - Math.max(0, w - 0.226) / 0.03) : Math.max(st.hold, this.wound - dt / 0.6);
+    this.wheel.quaternion.setFromAxisAngle(AXIS, -5.55 * this.wound);
 
     // the end of the cord: it takes the weight, stretches, and everything keeps moving for a while
     const hang = smoothstep(w, 0.63, 0.668);
@@ -646,6 +659,9 @@ export class EndWorld {
     this.line.visible = w < 0.36;
     phone.visible = w < 0.4;
   }
+  private wanted = 0;
+  private pace = 0;
+  private wound = 0;
   private qa = new THREE.Quaternion();
   private qb = new THREE.Quaternion();
 
@@ -798,6 +814,7 @@ export class EndWorld {
       }
     }
     if (this.room.visible) {
+      this.sky.position.copy(cam.position); // it has no distance: nothing of it may ever lie beyond what the camera sees
       this.fog.color.copy(mat.BONE).multiplyScalar(left(cam.position.y));
       this.fog.near = 9;
       this.fog.far = 38;

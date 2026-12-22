@@ -112,7 +112,9 @@ export type Score = { sounds: readonly SoundName[]; open: (stage: Stage) => { ti
 /** What it gets back. */
 export type Seat = { tick: (dt: number, awake: boolean, near?: boolean) => void; leave: () => void };
 
-type Entry = { score: Score; stage: Stage | null; tick: ((dt: number) => void) | null; awake: boolean; loading: boolean; fade: number };
+type Entry = { score: Score; stage: Stage | null; tick: ((dt: number) => void) | null; awake: boolean; loading: boolean; fade: number; away: number };
+/** Seconds a place is kept standing after the visitor has left its neighbourhood. */
+const KEEP = 4;
 
 class Engine {
   private ctx: AudioContext | null = null;
@@ -123,6 +125,7 @@ class Engine {
   private worker: Worker | null = null;
   private entries = new Set<Entry>();
   private listeners = new Set<() => void>();
+  private levels: Record<Layer, number> = { world: 1, touch: 1 };
   private want: boolean | undefined;
   private sleep = 0;
   private wired = false;
@@ -157,6 +160,7 @@ class Engine {
   }
   /** 0..1 for one layer, for whoever wants to balance them later. */
   level(layer: Layer, v: number) {
+    this.levels[layer] = v;
     if (this.ctx) this.layers[layer].gain.setTargetAtTime(v, this.ctx.currentTime, 0.1);
   }
 
@@ -181,12 +185,13 @@ class Engine {
       this.master = ctx.createGain();
       this.master.gain.value = 0;
       this.master.connect(limit).connect(ctx.destination);
-      const layer = () => {
+      const layer = (l: Layer) => {
         const g = ctx.createGain();
+        g.gain.value = this.levels[l];
         g.connect(this.master);
         return g;
       };
-      this.layers = { world: layer(), touch: layer() };
+      this.layers = { world: layer("world"), touch: layer("touch") };
       if (process.env.NODE_ENV === "development") Object.assign(window, { __audio: { engine: this, ctx, tap: limit } });
       this.settle();
     } else if (this.ctx.state !== "running" && this.needed()) void this.ctx.resume().catch(() => {});
@@ -239,8 +244,10 @@ class Engine {
     e.loading = true;
     await Promise.all(e.score.sounds.map((n) => this.load(n)));
     e.loading = false;
-    this.worker?.terminate();
-    this.worker = null;
+    if (![...this.entries].some((o) => o.loading)) {
+      this.worker?.terminate();
+      this.worker = null;
+    }
     if (!this.entries.has(e) || !this.ctx) return;
     e.stage = new Stage(this.ctx, this.layers, this.buffers);
     e.tick = e.score.open(e.stage).tick;
@@ -248,7 +255,7 @@ class Engine {
 
   /** A section takes its seat; its sounds are made when it is `near` and somebody is listening. */
   join(score: Score): Seat {
-    const e: Entry = { score, stage: null, tick: null, awake: false, loading: false, fade: -1 };
+    const e: Entry = { score, stage: null, tick: null, awake: false, loading: false, fade: -1, away: 0 };
     this.entries.add(e);
     return {
       tick: (dt, awake, near = awake) => {
@@ -257,6 +264,13 @@ class Engine {
           this.settle();
         }
         if (!this.want || !this.ctx) return;
+        // far away: the place is taken down (what it is made of stays computed) and put up again on return
+        e.away = awake || near ? 0 : e.away + dt;
+        if (e.stage && e.away > KEEP) {
+          e.stage.dispose();
+          e.stage = e.tick = null;
+          e.fade = -1;
+        }
         if ((awake || near) && !e.stage && !e.loading) void this.open(e);
         if (!e.stage || !e.tick) return;
         const f = awake ? 1 : 0;

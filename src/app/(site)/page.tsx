@@ -1,3 +1,4 @@
+import { ScrollGuide } from "@/components/guide/ScrollGuide";
 import { SiteNav } from "@/components/ui/SiteNav";
 import { Hero } from "@/sections/hero/Hero";
 import { HumanAfterAll } from "@/sections/about/HumanAfterAll";
@@ -16,6 +17,7 @@ export default function Home() {
         <Built />
         <End />
       </main>
+      <ScrollGuide />
     </>
   );
 }

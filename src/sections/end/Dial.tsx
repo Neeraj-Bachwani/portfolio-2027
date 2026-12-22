@@ -44,7 +44,7 @@ export function Dial({ down, done, ref, ...rest }: { down: boolean; done: boolea
         </svg>
       </span>
       <span aria-hidden className="dial-e">
-        e
+        E
       </span>
     </button>
   );

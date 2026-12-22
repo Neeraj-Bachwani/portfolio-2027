@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PROJECTS } from "@/content/projects";
-import { builtState } from "@/lib/builtState";
+import { builtState, SETTLED } from "@/lib/builtState";
 import type { Experience } from "@/lib/experience";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { Deck } from "./transmission/Deck";
@@ -77,7 +77,7 @@ export function Transmission({ index, mode, onClose, onGo }: Props) {
       prepare(q, opening);
       approach(q, opening, view.i + 1);
       const ctx = gsap.context(() => {}, root);
-      const cancel = onArrive(0.62, 1.1, () => ctx.add(() => decode(q, PROJECTS[view.i].transmission.style)));
+      const cancel = onArrive(SETTLED, 1.1, () => ctx.add(() => decode(q, PROJECTS[view.i].transmission.style)));
       return () => {
         cancel();
         ctx.revert();
