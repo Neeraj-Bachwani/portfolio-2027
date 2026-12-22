@@ -104,6 +104,9 @@ export function HumanAfterAll() {
         if (flood.p <= 0 || flood.p >= 1) return;
         ctx.fillStyle = PAPER;
         const cell = 13;
+        // One path, one fill: same opaque colour, so the union of the dots is
+        // pixel-for-pixel what thousands of separate fills drew.
+        ctx.beginPath();
         for (let y = cell / 2; y < fringe.height; y += cell) {
           for (let x = cell / 2; x < fringe.width; x += cell) {
             const dx = x - ox, dy = y - oy;
@@ -114,11 +117,11 @@ export function HumanAfterAll() {
             if (t < 0 || t > 1) continue;
             const rad = cell * 0.74 * Math.pow(1 - t, 1.4);
             if (rad < 0.5) continue;
-            ctx.beginPath();
+            ctx.moveTo(x + rad, y);
             ctx.arc(x, y, rad, 0, Math.PI * 2);
-            ctx.fill();
           }
         }
+        ctx.fill();
       };
       const measure = () => {
         const s = paper.getBoundingClientRect();

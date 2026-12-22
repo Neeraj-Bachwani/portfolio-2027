@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { onBootDone } from "@/lib/boot";
 
 /**
  * SPECIMEN_NB — custom cursor.
@@ -153,14 +154,13 @@ export function ChromeCursor() {
         });
     };
 
-    // Load once the page is idle so the hero's first frames aren't contended.
-    const ric = typeof window.requestIdleCallback === "function";
-    const idle = ric ? requestIdleCallback(start, { timeout: 2500 }) : window.setTimeout(start, 1200);
+    // Load once the boot screen has handed over, so the sheet never competes
+    // with the hero's critical bytes (the native cursor serves until then).
+    const stopWaiting = onBootDone(start);
 
     return () => {
       disposed = true;
-      if (ric) cancelIdleCallback(idle);
-      else clearTimeout(idle);
+      stopWaiting();
       cancelAnimationFrame(raf);
       removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerleave", onLeave);

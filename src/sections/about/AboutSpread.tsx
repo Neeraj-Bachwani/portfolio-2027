@@ -5,7 +5,7 @@ import Image from "next/image";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { createAsciiHeadline } from "@/sections/hero/asciiHeadline";
-import { getArtwork, PORTRAIT, type Artwork } from "./artwork";
+import { BAKED_ARTWORK, PORTRAIT, type Artwork } from "./artworkAssets";
 import { Notebook } from "./Notebook";
 
 const mono = "annotation";
@@ -78,15 +78,15 @@ function Folio({ items, className = "" }: { items: string[]; className?: string 
 export function AboutSpread() {
   const root = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
-  const [art, setArt] = useState<Artwork | null>(null);
-
-  // Render the artwork in idle time while the visitor is still on the hero.
+  // The halftone plates are baked to static files (see artwork.ts); in
+  // development, /?bake-artwork regenerates them live so they can be re-saved.
+  const [art, setArt] = useState<Artwork>(BAKED_ARTWORK);
   useEffect(() => {
+    if (process.env.NODE_ENV !== "development" || !location.search.includes("bake-artwork")) return;
     let alive = true;
-    const id = window.setTimeout(() => getArtwork(PORTRAIT).then((a) => alive && setArt(a)), 2500);
+    import("./artwork").then(({ getArtwork }) => getArtwork(PORTRAIT)).then((a) => alive && setArt(a));
     return () => {
       alive = false;
-      window.clearTimeout(id);
     };
   }, []);
 
@@ -229,9 +229,9 @@ export function AboutSpread() {
           >
             {/* The halftone print is the portrait; the photograph only shows through the loupe. */}
             <div data-dots className="absolute inset-0">
-              {art && <Image src={art.portraitDots} alt="" fill unoptimized className="object-cover object-[50%_36%]" />}
+              <Image src={art.portraitDots} alt="" fill unoptimized className="object-cover object-[50%_36%]" />
             </div>
-            <div className={art ? "loupe absolute inset-0" : "absolute inset-0"}>
+            <div className="loupe absolute inset-0">
               <Image
                 src={PORTRAIT}
                 alt="Neeraj Bachwani in sunglasses, standing in front of a mountain lake, printed as a halftone"

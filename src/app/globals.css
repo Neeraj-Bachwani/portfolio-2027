@@ -200,3 +200,62 @@ html.cc-on select {
 html.cc-on canvas.cursor-crosshair {
   cursor: crosshair !important;
 }
+
+/* ---- SYSTEM BOOT (components/boot/BootScreen) ---- */
+/* The page underneath can't scroll while the boot screen is up. */
+html:has(body > [data-boot-screen]:not([data-leaving])) {
+  overflow: hidden;
+}
+.boot {
+  transition: opacity 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.15s;
+}
+.boot[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Fast loads never flash the copy: it only appears if loading takes a moment. */
+.boot-content {
+  animation: boot-in 0.5s ease-out 0.3s both;
+  transition:
+    opacity 0.3s ease-out,
+    transform 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.boot[data-leaving] .boot-content {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.boot-count {
+  font-size: clamp(4.5rem, 16vw, 13rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.boot-bar {
+  transition: transform 0.35s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.boot-caret {
+  animation: boot-caret 1.05s steps(1) infinite;
+}
+@keyframes boot-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes boot-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot,
+  .boot-content,
+  .boot-bar {
+    transition-duration: 0.2s;
+    transition-delay: 0s;
+  }
+  .boot[data-leaving] .boot-content {
+    transform: none;
+  }
+  .boot-caret {
+    animation: none;
+  }
+}

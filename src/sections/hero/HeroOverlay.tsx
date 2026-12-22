@@ -1,7 +1,6 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { useProgress } from "@react-three/drei";
 import { heroDom } from "@/lib/heroState";
 import { TargetingRings } from "./TargetingRings";
 
@@ -50,7 +49,6 @@ const mono = "font-mono text-micro uppercase tracking-[var(--tracking-mono)]";
 /** HTML layer of the hero: typography, specimen labels, reticle, readouts. */
 export function HeroOverlay({ touch }: { touch: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
-  const { progress, active } = useProgress();
 
   // Leader lines start at the label's inner edge. Use offset metrics, which
   // ignore GSAP transforms, and recompute on resize.
@@ -214,12 +212,6 @@ export function HeroOverlay({ touch }: { touch: boolean }) {
         <span className="text-signal">[01]</span> About
       </p>
 
-      {/* Loader */}
-      <div data-loader className="absolute inset-0 grid place-items-center">
-        <p className={`${mono} text-fog`}>
-          Loading specimen_00 <span className="text-signal tabular-nums">{Math.round(active ? progress : 100)}%</span>
-        </p>
-      </div>
     </div>
   );
 }

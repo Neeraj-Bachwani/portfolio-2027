@@ -11,6 +11,12 @@ import { Atmosphere } from "./Atmosphere";
 import { Effects } from "./Effects";
 import { CameraRig } from "./CameraRig";
 import { HERO } from "./heroConfig";
+import { loadMesh } from "./models";
+import { loadBustBuffer } from "@/lib/heroAssets";
+
+// Parse the bust as soon as this chunk runs (its bytes are already streaming),
+// so it's ready before the GL context is: the scene then mounts without suspending.
+if (typeof window !== "undefined") loadMesh(HERO.model, "Bust", loadBustBuffer).catch(() => {});
 
 export type HeroCanvasProps = {
   quality: "high" | "low";
