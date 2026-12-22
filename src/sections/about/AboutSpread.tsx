@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
 import { gsap, useGSAP } from "@/lib/gsap";
+import { afterOpening, sparing } from "@/lib/depot";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { createAsciiHeadline } from "@/sections/hero/asciiHeadline";
 import { BAKED_ARTWORK, PORTRAIT, type Artwork } from "./artworkAssets";
@@ -88,6 +89,19 @@ export function AboutSpread() {
     return () => {
       alive = false;
     };
+  }, []);
+
+  // Its pictures come while the opening is still being looked at, behind everything that is more urgent.
+  useEffect(() => {
+    let here = true;
+    void afterOpening().then(() => {
+      if (!here || sparing()) return;
+      root.current?.querySelectorAll("img").forEach((img) => {
+        img.fetchPriority = "low";
+        img.loading = "eager";
+      });
+    });
+    return () => void (here = false);
   }, []);
 
   useGSAP(

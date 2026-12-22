@@ -194,11 +194,15 @@ html.cc-on canvas.cursor-crosshair {
 
 /* ---- SYSTEM BOOT (components/boot/BootScreen) ---- */
 /* The page underneath can't scroll while the boot screen is up. */
-html:has(body > [data-boot-screen]:not([data-leaving])) {
+html:not([data-unbooted]):has(body > [data-boot-screen]:not([data-leaving])) {
   overflow: hidden;
 }
 .boot {
   transition: opacity 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.15s;
+}
+/* The code behind it never came (app/(site)/layout). */
+[data-unbooted] .boot {
+  display: none;
 }
 .boot[data-leaving] {
   opacity: 0;
@@ -214,6 +218,12 @@ html:has(body > [data-boot-screen]:not([data-leaving])) {
 .boot[data-leaving] .boot-content {
   opacity: 0;
   transform: translateY(-6px);
+}
+.boot-probe {
+  animation: boot-in 0.4s 5s reverse both;
+}
+.boot-probe-slow {
+  animation: boot-in 0.4s 5s both;
 }
 .boot-count {
   font-size: clamp(4.5rem, 16vw, 13rem);
@@ -248,6 +258,27 @@ html:has(body > [data-boot-screen]:not([data-leaving])) {
   }
   .boot-caret {
     animation: none;
+  }
+}
+
+/* ---- HERO: the still that stands in for the live sculpture ---- */
+/* Its place is InteractionRig's layout in units of the screen: a square picture
+   for tall screens, one with the sculpture off-centre for wide ones. */
+.hero-still {
+  position: absolute;
+  top: 40.1%;
+  left: 50%;
+  height: min(100svh, 161.4vw);
+  max-width: none;
+  aspect-ratio: 1;
+  transform: translate(-50%, -40.1%);
+}
+@media (min-aspect-ratio: 115/100) {
+  .hero-still {
+    top: 0;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    transform: translateX(calc(-50% + min(17vw - 30.6svh, 0px)));
   }
 }
 
@@ -286,6 +317,29 @@ html:has(body > [data-boot-screen]:not([data-leaving])) {
 }
 .built-fade[data-show="true"] {
   opacity: 1;
+}
+/* The photographs that stand in for a live scene, and its last picture when it cuts to another place (components/scene/Place, canvas/World). */
+.stand-in {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.stand-in > * {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.world-last {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 /* The experience chosen for the shrine wins over the system-wide reduced-motion rule above. */
 [data-experience="cinematic"] .built-fade,
@@ -808,9 +862,38 @@ header[data-falling] {
   width: 1.45rem;
   height: 1.45rem;
 }
+/* wanted, and the browser hasn't let it start yet: half drawn, half awake, until somebody touches the page */
+:is(.ctl, .sound-toggle):is([data-sound="waiting"], [data-sound="failed"]):not(:hover, :focus-visible) .ctl-arc {
+  stroke-dashoffset: 0.55;
+}
+[data-sound="waiting"] .ctl-bars path {
+  transform: scaleY(0.35);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ctl, .sound-toggle)[data-sound="waiting"]:not(:hover, :focus-visible) .ctl-arc {
+    animation: sound-wait 1.9s ease-in-out infinite alternate;
+  }
+  :is(.ctl, .sound-toggle)[data-sound="waiting"] .ctl-bars path {
+    animation: invite-breath 1.9s ease-in-out infinite alternate;
+  }
+  .sound-toggle .ctl-bars path:nth-child(2) {
+    animation-delay: -0.7s;
+  }
+  .sound-toggle .ctl-bars path:nth-child(3) {
+    animation-delay: -1.5s;
+  }
+  .sound-toggle .ctl-bars path:nth-child(4) {
+    animation-delay: -0.3s;
+  }
+}
+@keyframes sound-wait {
+  from { stroke-dashoffset: 0.86; }
+  to { stroke-dashoffset: 0.3; }
+}
 /* ringing, and nobody can hear it */
 [data-ringing="strike"] .sound-toggle:not([data-lit="true"]) .ctl-arc {
-  stroke-dashoffset: 0;
+  stroke-dashoffset: 0 !important;
+  animation: none !important;
 }
 .sound-note {
   position: absolute;
@@ -876,7 +959,7 @@ header[data-falling] {
   stroke-width: 0.7;
   transition-duration: 0.9s;
 }
-.invite-button:is(:hover, :focus-visible) .ctl-arc,
+.invite-button:is(:hover, :focus-visible, [data-pressed]) .ctl-arc,
 .invite [data-lit="true"] .ctl-arc {
   stroke-dashoffset: 0;
 }

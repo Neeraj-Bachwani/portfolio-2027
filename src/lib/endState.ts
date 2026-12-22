@@ -1,3 +1,5 @@
+import { live } from "./live";
+
 /**
  * Shared, mutable state of THE_OTHER_END. Written by the section, read inside
  * the frame loop (no React renders while scrolling).
@@ -8,8 +10,9 @@
  */
 export const endState = {
   w: 0,
-  /** What the camera actually shows (it waits for loading and smooths the scroll). */
+  /** What is actually seen: where the camera is on its way there, or the photograph that stands in for it. */
   shown: 0,
+  live: live(),
   /** 0 → 1 while the answer key is held. The dial winds with it. */
   hold: 0,
   /** True while the call is carrying the visitor down. */
@@ -19,7 +22,7 @@ export const endState = {
   answered: false,
   calm: false,
   pointer: { x: 0, y: 0 },
-  /** How far down the world is loaded, in `w`. */
+  /** How far down the call can be taken: 0, to the edge, or all the way (5). */
   limit: 0,
   /** 0 | 1: the hammers are striking right now (lib/ring). The bell shakes with it, heard or not. */
   strike: 0,
@@ -36,7 +39,6 @@ export const endState = {
 /** Where things happen in `w`. */
 export const STOP = { ring: 0.15, call: 0.225, gone: 0.3, store: 0.84, end: 1 } as const;
 export const END_EVENT = "end:loaded";
-export const END_SLOW_EVENT = "end:slow";
 
 /** An answered call: seconds → w. The receiver is lifted, held for a silent moment, goes over the edge, drops, is caught. */
 const RIDE: readonly (readonly [number, number])[] = [[0, STOP.call], [0.5, 0.236], [1.25, 0.2445], [1.75, 0.257], [2.15, 0.274], [2.6, 0.3], [3.05, 0.332], [3.6, 0.38], [4.4, 0.46], [5.2, 0.55], [6.1, 0.65], [6.8, 0.72], [7.6, 0.782], [8.9, STOP.store]];
@@ -61,3 +63,8 @@ export function rideFrom(w: number) {
 }
 /** Reduced motion: the fall is five held pictures instead of a flight. */
 export const CALM_STOPS = [0.225, 0.3, 0.42, 0.51, 0.685, 0.84] as const;
+/** The place the picture should show. */
+export function aim() {
+  const { w, calm } = endState;
+  return calm && w > 0.24 && w < STOP.store ? (CALM_STOPS.findLast((s) => s <= w + 0.02) ?? w) : w;
+}

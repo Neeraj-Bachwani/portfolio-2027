@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { asset } from "@/lib/asset";
 import { onBootDone } from "@/lib/boot";
 
 /**
@@ -15,7 +16,7 @@ import { onBootDone } from "@/lib/boot";
  * The native cursor stays until the sheet has loaded, comes back if it fails,
  * is used on touch devices, and is kept over text fields and the sketch canvas.
  */
-const SRC = "/cursor/specimen.webp";
+const SRC = asset("/cursor/specimen.webp");
 const FRAMES = 72;
 const COLS = 12;
 const CELL = 80;

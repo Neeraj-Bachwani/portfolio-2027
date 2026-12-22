@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Bust } from "./Bust";
@@ -11,22 +11,35 @@ import { Atmosphere } from "./Atmosphere";
 import { Effects } from "./Effects";
 import { CameraRig } from "./CameraRig";
 import { HERO } from "./heroConfig";
-import { loadMesh } from "./models";
-import { loadBustBuffer } from "@/lib/heroAssets";
+import { loadBust, useBust } from "./models";
+import type { Post } from "../Post";
+import { Studio } from "./Studio";
 
-// Parse the bust as soon as this chunk runs (its bytes are already streaming),
-// so it's ready before the GL context is: the scene then mounts without suspending.
-if (typeof window !== "undefined") loadMesh(HERO.model, "Bust", loadBustBuffer).catch(() => {});
+// Parse the bust as soon as this chunk runs (its bytes are already streaming), in parallel with the GL context.
+if (typeof window !== "undefined") loadBust().catch(() => {});
 
 export type HeroCanvasProps = {
   quality: "high" | "low";
   active: boolean;
+  /** Real frames are on screen (true), or the browser has taken the context away (false). */
+  onLive: (live: boolean) => void;
 };
 
-/** The WebGL layer of the hero. Loaded client-side only (see SceneLoader). */
-export default function HeroCanvas({ quality, active }: HeroCanvasProps) {
+/** The WebGL layer of the hero. Loaded client-side only (see lib/heroRuntime). */
+export default function HeroCanvas({ quality, active, onLive }: HeroCanvasProps) {
   const maxDpr = quality === "high" ? 1.75 : 1.5;
   const [dpr, setDpr] = useState(maxDpr);
+  const studio = useMemo(() => new Studio(), []);
+  useEffect(() => () => studio.dispose(), [studio]);
+  const post = useRef<Post>(null);
+  const bust = useBust();
+
+  // Far from the hero nothing is drawn, so its buffers (hundreds of MB on a large screen) can go.
+  useEffect(() => {
+    if (active) return;
+    const id = window.setTimeout(() => post.current?.release(), 1200);
+    return () => clearTimeout(id);
+  }, [active]);
 
   return (
     <Canvas
@@ -41,16 +54,19 @@ export default function HeroCanvas({ quality, active }: HeroCanvasProps) {
       <color attach="background" args={["#050505"]} />
       {/* Drop resolution if the device struggles; recover when it's fine. */}
       <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(maxDpr)} flipflops={3} onFallback={() => setDpr(1)} />
-      <Suspense fallback={null}>
-        <Lighting />
-        <InteractionRig>
-          <Bust />
-          <AnchorProjector />
-        </InteractionRig>
-        <Atmosphere particles={quality === "high" ? 80 : 30} />
-        <CameraRig />
-        <Effects quality={quality} />
-      </Suspense>
+      {/* The graphics context is set up while the bust is still on its way; everything in it needs the bust. */}
+      {bust && (
+        <>
+          <Lighting studio={studio} />
+          <InteractionRig>
+            <Bust geometry={bust} post={post} />
+            <AnchorProjector />
+          </InteractionRig>
+          <Atmosphere particles={quality === "high" ? 80 : 30} />
+          <CameraRig />
+          <Effects quality={quality} studio={studio} post={post} onLive={onLive} />
+        </>
+      )}
     </Canvas>
   );
 }

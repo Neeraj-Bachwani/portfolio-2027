@@ -1,12 +1,17 @@
+import { BlendFunction, BloomEffect, EffectPass } from "postprocessing";
 import * as THREE from "three";
-import { CALM_STOPS, endState, END_EVENT, END_SLOW_EVENT, STOP } from "@/lib/endState";
-import { loadMap, loadZone, type Tier } from "../built/assets";
+import type { Tier } from "@/lib/device";
+import { aim, endState, END_EVENT } from "@/lib/endState";
+import { FINALE, type Part } from "@/lib/scenery";
+import { dry, linked } from "../compile";
+import { Post } from "../Post";
+import { FLAT, World } from "../World";
+import { EndGrade } from "./EndGrade";
 import * as mat from "./materials";
 import { BASE, BRINK, cameraAt, H, HANG, lab, PED, receiverAt, type Pose } from "./path";
 import world from "./world.json";
 
 const { smoothstep, damp, clamp, lerp } = THREE.MathUtils;
-const FLAT = 1; // not in the puddles
 const FACE = Math.atan2(0.072, 0.094);
 const AXLE = lab(0, -0.0655, 0.0655);
 const AXIS = new THREE.Vector3(0, Math.cos(FACE), Math.sin(FACE));
@@ -22,6 +27,34 @@ const Z = new THREE.Vector3(0, 0, 1);
 const left = (y: number) => Math.exp(-Math.pow(Math.max(0, H - y) / 3.1, 1.5));
 const V = (n = 1) => Array.from({ length: n }, () => new THREE.Vector3());
 
+/** Two rooms nobody sees except in the lacquer of the telephone: a background, and boxes (x y z, w h d, r g b). */
+type Studio = [[number, number, number], [number, number, number, number, number, number, number, number, number][]];
+/** White: one large softbox, a dark flag beside it so the curves have something to say, the black pedestal below. */
+const WHITE: Studio = [
+  [0.4, 0.395, 0.385],
+  [
+    [-3.4, 4.2, -1, 1.9, 0.1, 1.9, 12, 11.8, 11.4],
+    [0, 6, 0, 7, 0.1, 7, 0.75, 0.74, 0.72],
+    [6, 1.2, 3, 0.1, 5, 2.4, 0.05, 0.05, 0.05],
+    [-7, 1.5, 4, 0.1, 6, 1.2, 0.08, 0.08, 0.08],
+    [1, 2, 8, 1.6, 3.4, 0.1, 2.4, 2.35, 2.3],
+    [0, -1.2, 0, 1.3, 1, 1.3, 0.012, 0.012, 0.012],
+  ],
+];
+/** Night: the shop front, two lanterns, a lamp overhead. */
+const NIGHT: Studio = [
+  [0.004, 0.0022, 0.002],
+  [
+    [-1.6, -0.5, -4, 2.6, 0.9, 0.1, 2.6, 1.05, 0.32],
+    [0.3, -0.5, -4, 0.9, 1.6, 0.1, 1.7, 0.85, 0.32],
+    [-3, 0.6, 1.6, 0.6, 0.8, 0.6, 7, 0.4, 0.14],
+    [2.4, 1.2, 2.6, 0.6, 0.8, 0.6, 7, 0.4, 0.14],
+    [0.5, 1.8, 0.2, 0.42, 0.05, 0.42, 42, 25, 12],
+    [0, -2.6, 2, 5, 0.05, 6, 0.03, 0.014, 0.008],
+    [-1.5, 1.4, 6, 1.4, 0.7, 0.1, 0.8, 0.12, 0.06],
+  ],
+];
+
 /** Is the telephone itself still in the picture. */
 const phoneSeen = (y: number) => y > H - 0.5;
 
@@ -31,19 +64,14 @@ function turn(q: THREE.Quaternion, yaw: number, lean: number, tilt: number) {
   q.setFromAxisAngle(Y, yaw).multiply(qa.setFromAxisAngle(Z, -lean)).multiply(qa.setFromAxisAngle(X, tilt));
 }
 
-export class EndWorld {
-  readonly root = new THREE.Group();
-  readonly post = { room: 1, dark: 1, seed: 0, grain: 0, bloom: 0 };
-  /** 0 full, 1 lower resolution, 2 smaller mirror, 3 no mirror. */
-  level = 0;
-  onLevel: (level: number) => void = () => {};
+export class EndWorld extends World {
+  private post = { room: 1, seed: 0, grain: 0 };
+  private bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 0.8, luminanceSmoothing: 0.35, radius: 0.74 });
+  private grade = new EndGrade();
+  protected readonly film: Post;
 
-  private abort = new AbortController();
-  private trash: { dispose(): void }[] = [];
   private room = new THREE.Group();
   private market = new THREE.Group();
-  private street = new THREE.Group();
-  private well = new THREE.Group();
   private phone = new THREE.Group();
   private hand = new THREE.Group();
   private wheel = new THREE.Group();
@@ -52,7 +80,7 @@ export class EndWorld {
   private lead!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private floor!: THREE.ShaderMaterial;
   private sky!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private dust!: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private dust?: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private skins: THREE.MeshPhysicalMaterial[] = [];
   private handSkins: THREE.MeshPhysicalMaterial[] = [];
   private envRoom: THREE.Texture | null = null;
@@ -60,61 +88,44 @@ export class EndWorld {
   private keyLight = new THREE.DirectionalLight(0xffffff, 1);
   private lamp = new THREE.PointLight(0xffa050, 0, 9, 2);
   private glow = new THREE.PointLight(0xff2a14, 0, 9, 2);
-  private mirror: THREE.WebGLRenderTarget;
-  private mirrorCam = new THREE.PerspectiveCamera();
   private spin = new THREE.Quaternion();
-  private flip = new THREE.Matrix4().makeScale(1, -1, 1);
   private pose: Pose = { p: new THREE.Vector3(), d: new THREE.Vector3(), f: 30 };
   private bg = new THREE.Color();
   private fog = new THREE.Fog(0xffffff, 1, 100);
   private par = new THREE.Vector2();
-  private lit = 0;
-  private cut = false;
-  private last = 0;
+  private before = 0;
   private speed = 0;
   private hung = false;
   private swing = { x: 0, z: 0, y: 0, r: 0, vx: 0, vz: 0, vy: 0, vr: 0, hx: 0, hz: 0, hvx: 0, hvz: 0 };
   private lag = { x: 0, z: 0, vx: 0, vz: 0 };
   private wired = false;
   private ring = 0;
-  private size = new THREE.Vector2();
   private look = new THREE.Matrix4();
   private t = V(12);
   private q = new THREE.Quaternion();
   private q2 = new THREE.Quaternion();
   private route = V(mat.CORD_N);
-  private frames = 0;
-  private spent = 0;
-  private good = 0;
-  private crawl = 0;
+  private wanted = 0;
+  private pace = 0;
+  private wound = 0;
+  private qa = new THREE.Quaternion();
+  private qb = new THREE.Quaternion();
 
-  constructor(
-    private gl: THREE.WebGLRenderer,
-    private scene: THREE.Scene,
-    private camera: THREE.PerspectiveCamera,
-    private tier: Tier,
-  ) {
-    this.mirror = this.keep(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: true }));
+  constructor(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, tier: Tier) {
+    super(gl, scene, camera, tier, endState.live, FINALE);
+    this.film = new Post(gl, scene, camera, [new EffectPass(camera, this.bloom, this.grade)], this.samples);
     mat.shared.uMirror.value = this.mirror.texture;
-    this.mirrorCam.matrixAutoUpdate = this.mirrorCam.matrixWorldAutoUpdate = false;
     camera.near = 0.06;
     camera.far = 160;
-    camera.layers.enable(FLAT);
     scene.background = this.bg;
     scene.fog = this.fog;
     this.keyLight.position.set(-3, 3.3, -1.9);
-    this.market.add(this.street, this.well);
     this.root.add(this.room, this.market, this.phone, this.hand, this.keyLight, this.lamp, this.glow);
-    this.room.visible = this.phone.visible = this.hand.visible = this.street.visible = this.well.visible = false;
-    endState.limit = 0;
-    scene.add(this.root);
-    void this.load();
+    this.room.visible = this.market.visible = this.phone.visible = this.hand.visible = false;
+    this.begin();
+    if (process.env.NODE_ENV === "development") Object.assign(window, { __end: { world: this, gl, state: endState } });
   }
 
-  private keep<T extends { dispose(): void }>(x: T) {
-    this.trash.push(x);
-    return x;
-  }
   private mesh<M extends THREE.Material>(g: THREE.BufferGeometry, m: M, parent: THREE.Object3D, flat = false) {
     const o = new THREE.Mesh<THREE.BufferGeometry, M>(this.keep(g), this.keep(m));
     if (flat) o.layers.set(FLAT);
@@ -122,47 +133,33 @@ export class EndWorld {
     return o;
   }
 
-  // ---- loading: the white room first, then everything under it ----
-  private async load() {
-    const { signal } = this.abort;
-    const map = (n: string, grey: boolean, a?: number) => loadMap(n, this.tier, grey, signal, a, "end").then((t) => this.keep(t));
-    const upload = async (ts: THREE.Texture[]) => {
-      for (const t of ts) {
-        this.gl.initTexture(t);
-        await new Promise((r) => setTimeout(r, 12));
-      }
-    };
-    const say = (limit: number) => {
-      endState.limit = limit;
-      window.dispatchEvent(new CustomEvent(END_EVENT, { detail: limit }));
-    };
-    try {
-      const [phone, shadow, topMap] = await Promise.all([loadZone("phone", this.tier, signal, "end"), map("room_floor", false), map("room_top", false)]);
-      if (signal.aborted) return;
-      this.studios();
-      this.makePhone(phone.scene);
-      this.makeCords();
-      this.makeRoom(shadow, topMap);
-      await upload([shadow, topMap]);
-      await this.ready(this.root);
-      if (signal.aborted) return;
-      this.room.visible = this.phone.visible = this.hand.visible = true;
-      say(0.2445);
-
+  // ---- making it ----
+  protected async build(part: Part) {
+    if (part === "phone") {
+      const { scene } = await this.model("phone", "phone");
+      await this.studios();
+      await this.piece(["phone"], () => this.makePhone(scene));
+      await this.piece(["phone"], () => (this.line = this.makeCord(4800, 3000, 6, 40)));
+      await this.piece(["phone"], () => (this.lead = this.makeCord(7200, 4600, 7, 100)));
+      await this.warm(["phone"], this.phone, this.hand, this.line, this.lead);
+    } else if (part === "room") {
+      const [shadow, top] = await Promise.all([this.map("room_floor"), this.map("room_top")]);
+      await this.piece(["room"], () => this.makeRoom(shadow, top));
+      await this.warm(["room"], this.room);
+    } else {
       const [S, V, sl, sc, fl, fc, fr, vl, vc, signs, lan] = await Promise.all([
-        loadZone("S", this.tier, signal, "end"),
-        loadZone("V", this.tier, signal, "end"),
-        map("S_tex_l", true),
-        map("S_tex_c", false, 2),
-        map("S_floor_l", true),
-        map("S_floor_c", false, 2),
-        map("S_rough", true, 4),
-        map("V_tex_l", true),
-        map("V_tex_c", false, 2),
-        map("signs", false),
-        map("lanterns", false),
+        this.model("market", "S"),
+        this.model("market", "V"),
+        this.map("S_tex_l", true),
+        this.map("S_tex_c", false, 2),
+        this.map("S_floor_l", true),
+        this.map("S_floor_c", false, 2),
+        this.map("S_rough", true, 4),
+        this.map("V_tex_l", true),
+        this.map("V_tex_c", false, 2),
+        this.map("signs"),
+        this.map("lanterns"),
       ]);
-      if (signal.aborted) return;
       const signMat = this.keep(mat.sign(signs));
       const vcMat = this.keep(mat.vertexLit());
       const fit = (parts: Record<string, THREE.Mesh>, k: string, m: THREE.Material, flat = false) => {
@@ -179,96 +176,59 @@ export class EndWorld {
       fit(V.parts, "tex", this.keep(mat.baked(vl, vc)));
       fit(V.parts, "vc", vcMat, true);
       fit(V.parts, "sign", signMat);
-      this.street.add(S.scene);
-      this.well.add(V.scene);
-      this.makeLanterns(lan);
-      this.makeAir();
-      this.makeFans();
-      await upload([sl, sc, fl, fc, fr, vl, vc, signs, lan]);
-      if (signal.aborted) return;
-      await this.ready(this.market);
-      if (signal.aborted) return;
-      this.street.visible = this.well.visible = true;
-      say(5);
-    } catch (err) {
-      if (signal.aborted) return;
-      console.error("[end]", err);
-      window.dispatchEvent(new CustomEvent(END_EVENT, { detail: -1 }));
+      this.market.add(S.scene, V.scene);
+      await this.piece(["market"], () => this.makeLanterns(lan));
+      await this.piece(["market"], () => {
+        this.makeAir();
+        this.makeFans();
+      });
+      await this.warm(["market"], this.market);
     }
   }
 
-  /** Compile in the background, then draw once a few pixels wide, so arriving never hitches. */
-  private async ready(group: THREE.Object3D) {
-    const hidden: THREE.Object3D[] = [];
-    const culled: THREE.Object3D[] = [];
-    group.traverse((o) => {
-      if (!o.visible) hidden.push(o);
-      if (o.frustumCulled) culled.push(o);
-    });
-    const show = (on: boolean) => {
-      hidden.forEach((o) => (o.visible = on));
-      culled.forEach((o) => (o.frustumCulled = !on));
-    };
-    show(true);
-    const job = this.gl.compileAsync(this.scene, this.camera);
-    show(false);
-    await job;
-    if (this.abort.signal.aborted) return;
-    show(true);
-    const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: this.tier === "high" ? 4 : 2 });
-    const old = this.gl.getRenderTarget();
-    this.gl.setRenderTarget(target);
-    this.gl.render(this.scene, this.camera);
-    this.gl.setRenderTarget(old);
-    target.dispose();
-    show(false);
+  protected arrived() {
+    const [phone, room, market] = FINALE.map((p) => this.ready.has(p));
+    this.say(!phone || !room ? 0 : market ? 5 : 0.2445);
+  }
+  /** How far down the call can be taken. The section waits for this before it lets anybody answer. */
+  private say(limit: number) {
+    if (limit === endState.limit) return;
+    endState.limit = limit;
+    window.dispatchEvent(new CustomEvent(END_EVENT, { detail: limit }));
   }
 
-  /** Two rooms nobody sees except in the lacquer of the telephone. */
-  private studios() {
+  /** What the lacquer reflects, photographed once. */
+  private async studios() {
     const pm = new THREE.PMREMGenerator(this.gl);
-    const bin: { dispose(): void }[] = [];
-    const make = (bg: [number, number, number], boxes: [number, number, number, number, number, number, number, number, number][]) => {
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const paints: THREE.Material[] = [];
+    const [white, night] = [WHITE, NIGHT].map(([bg, boxes]) => {
       const s = new THREE.Scene();
       s.background = new THREE.Color(...bg);
       for (const [x, y, z, w, h, d, r, g, b] of boxes) {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false });
-        bin.push(geo, m);
-        const o = new THREE.Mesh(geo, m);
+        const o = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false }));
+        paints.push(o.material);
         o.position.set(x, y, z);
+        o.scale.set(w, h, d);
         s.add(o);
       }
-      const t = pm.fromScene(s, 0.012, 0.1, 60);
-      this.keep(t);
-      return t.texture;
-    };
-    // white: one large softbox, a dark flag beside it so the curves have something to say, the black pedestal below
-    this.envRoom = make([0.4, 0.395, 0.385], [
-      [-3.4, 4.2, -1, 1.9, 0.1, 1.9, 12, 11.8, 11.4],
-      [0, 6, 0, 7, 0.1, 7, 0.75, 0.74, 0.72],
-      [6, 1.2, 3, 0.1, 5, 2.4, 0.05, 0.05, 0.05],
-      [-7, 1.5, 4, 0.1, 6, 1.2, 0.08, 0.08, 0.08],
-      [1, 2, 8, 1.6, 3.4, 0.1, 2.4, 2.35, 2.3],
-      [0, -1.2, 0, 1.3, 1, 1.3, 0.012, 0.012, 0.012],
-    ]);
-    // night: the shop front, two lanterns, a lamp overhead
-    this.envMarket = make([0.004, 0.0022, 0.002], [
-      [-1.6, -0.5, -4, 2.6, 0.9, 0.1, 2.6, 1.05, 0.32],
-      [0.3, -0.5, -4, 0.9, 1.6, 0.1, 1.7, 0.85, 0.32],
-      [-3, 0.6, 1.6, 0.6, 0.8, 0.6, 7, 0.4, 0.14],
-      [2.4, 1.2, 2.6, 0.6, 0.8, 0.6, 7, 0.4, 0.14],
-      [0.5, 1.8, 0.2, 0.42, 0.05, 0.42, 42, 25, 12],
-      [0, -2.6, 2, 5, 0.05, 6, 0.03, 0.014, 0.008],
-      [-1.5, 1.4, 6, 1.4, 0.7, 0.1, 0.8, 0.12, 0.06],
-    ]);
-    pm.dispose();
-    bin.forEach((b) => b.dispose());
+      return s;
+    });
+    const shoot = (s: THREE.Scene) => pm.fromScene(s, 0.012, 0.1, 60);
+    try {
+      await this.piece(["phone"], () => dry(this.gl, () => shoot(white).dispose()));
+      await linked(this.gl);
+      this.envRoom = await this.piece(["phone"], () => this.keep(shoot(white)).texture);
+      this.envMarket = await this.piece(["phone"], () => this.keep(shoot(night)).texture);
+    } finally {
+      pm.dispose();
+      [box, ...paints].forEach((x) => x.dispose());
+    }
   }
 
   private makePhone(src: THREE.Object3D) {
     const skin = (color: [number, number, number], roughness: number, extra: Partial<THREE.MeshPhysicalMaterialParameters> = {}) => {
-      const m = this.keep(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(...color), roughness, vertexColors: true, toneMapped: false, ...extra }));
+      const m = this.keep(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(...color), roughness, vertexColors: true, toneMapped: false, envMap: this.envRoom, ...extra }));
       this.skins.push(m);
       return m;
     };
@@ -302,30 +262,28 @@ export class EndWorld {
     }
   }
 
-  private tube(rings: number, around: number) {
-    const g = new THREE.BufferGeometry();
-    const a = new Float32Array((rings + 1) * around * 2);
-    const ix: number[] = [];
-    for (let i = 0; i <= rings; i++)
-      for (let k = 0; k < around; k++) {
-        a[(i * around + k) * 2] = i / rings;
-        a[(i * around + k) * 2 + 1] = (k / around) * Math.PI * 2;
-        if (i < rings) {
-          const p = i * around + k;
-          const q = i * around + ((k + 1) % around);
-          ix.push(p, q, q + around, p, q + around, p + around);
-        }
-      }
-    g.setAttribute("aTA", new THREE.BufferAttribute(a, 2));
-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((rings + 1) * around * 3), 3));
-    g.setIndex(ix);
-    return g;
-  }
-  private makeCords() {
+  /** A curled cord: `rings` along it, `around` corners. The vertex shader lays it out (materials.ts). */
+  private makeCord(high: number, low: number, corners: number, turns: number) {
     const hi = this.tier === "high";
-    this.line = this.mesh(this.tube(hi ? 4800 : 3000, hi ? 6 : 4), mat.cord(40), this.root);
-    this.lead = this.mesh(this.tube(hi ? 7200 : 4600, hi ? 7 : 4), mat.cord(100), this.root);
-    this.line.frustumCulled = this.lead.frustumCulled = false;
+    const rings = hi ? high : low;
+    const around = hi ? corners : 4;
+    const at = new Float32Array((rings + 1) * around * 2);
+    const ix = new Uint16Array(rings * around * 6);
+    for (let i = 0, n = 0; i <= rings; i++)
+      for (let k = 0; k < around; k++) {
+        const p = i * around + k;
+        at[p * 2] = i / rings;
+        at[p * 2 + 1] = (k / around) * Math.PI * 2;
+        if (i === rings) continue;
+        const q = i * around + ((k + 1) % around);
+        for (const v of [p, q, q + around, p, q + around, p + around]) ix[n++] = v;
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("aTA", new THREE.BufferAttribute(at, 2));
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    const o = this.mesh(g, mat.cord(turns), this.root);
+    o.frustumCulled = o.visible = false;
+    return o;
   }
 
   private makeRoom(shadow: THREE.Texture, top: THREE.Texture) {
@@ -431,7 +389,7 @@ export class EndWorld {
     sg.setAttribute("iPos", inst(s.flatMap((l) => l.slice(0, 3)), 3));
     sg.setAttribute("iSet", inst(s.flatMap((l) => l.slice(3, 7)), 4));
     sg.setAttribute("iTint", inst(s.flatMap((l) => l.slice(7, 10)), 3));
-    const st = this.mesh(sg, mat.steam(), this.street, true);
+    const st = this.mesh(sg, mat.steam(), this.market, true);
     st.frustumCulled = false;
     st.renderOrder = 6;
 
@@ -461,7 +419,7 @@ export class EndWorld {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
-      const o = this.mesh(g, m, this.street);
+      const o = this.mesh(g, m, this.market);
       o.position.fromArray(f.p);
       o.quaternion.setFromUnitVectors(Z, new THREE.Vector3().fromArray(f.n));
       const b = new THREE.Object3D();
@@ -475,59 +433,70 @@ export class EndWorld {
     }
   }
 
+  protected goal() {
+    return aim();
+  }
+
   // ---- per frame ----
-  update(dtRaw: number, time: number) {
-    const dt = Math.min(dtRaw, 0.05);
-    this.govern(dtRaw);
+  protected update(dt: number, time: number) {
     const st = endState;
-    if (st.limit <= 0) return void this.bg.copy(mat.BONE); // still blank paper
     const S = mat.shared;
     const calm = st.calm;
     S.uTime.value = time;
     S.uMotion.value = calm ? 0 : 1;
 
-    // where we are: follows the scroll, waits for loading, blanks over long jumps
-    let want = Math.min(st.w, st.limit < 1 ? Math.min(st.limit, STOP.call) : st.limit);
-    if (calm && want > 0.24 && want < STOP.store) want = CALM_STOPS.findLast((s) => s <= want + 0.02) ?? want;
-    // Scrolling, however fast, is travelled: down, and up again through the same places. Only a page that
-    // jumps (a link, the End key, the menu), or one that has left this place behind, fades instead.
+    // where we are: follows the scroll
+    const want = aim();
     const gap = Math.abs(want - st.shown);
-    const leap = Math.abs(want - this.wanted);
+    const step = Math.abs(want - this.wanted);
     this.wanted = want;
-    if (calm ? gap > (want > 1 ? 0.5 : 0.045) : (leap > (want > 1.1 && st.shown > 1.1 ? 1.2 : 0.3) && gap > 0.2) || (st.left && gap > 0.05)) this.cut = true;
-    if (this.cut) {
-      this.lit = damp(this.lit, 0, 11, dt);
-      if (this.lit < 0.03) {
-        st.shown = want;
-        this.cut = false;
-        this.pace = 0;
-        this.settle();
-      }
+    if (this.put) {
+      st.shown = want;
+      this.settle();
     } else {
-      if (calm) st.shown = damp(st.shown, want, 30, dt);
+      // Scrolling, however fast, is travelled: down, and up again through the same places. Only a page that jumps
+      // (a link, the End key, the menu), one that has left this place behind, or one that is a whole fall ahead, fades across.
+      const cards = want > 1.1 && st.shown > 1.1; // the last places are far apart in `w`, not on the page
+      const behind = Math.abs(Math.min(want, 1) - Math.min(st.shown, 1));
+      this.leap = calm ? gap > (want > 1 ? 0.5 : 0.045) : (st.left && gap > 0.05) || (step > (cards ? 1.2 : 0.3) && gap > 0.2) || behind > 0.75;
+      let next = st.shown;
+      if (this.leap) this.pace = 0;
+      else if (calm) next = damp(st.shown, want, 30, dt);
       else {
-        // The camera has weight: it gathers speed and loses it, and never outruns what falls beside it.
-        const top = lerp(want < st.shown ? 0.2 : 0.26, 1.6, smoothstep(st.shown, 0.9, 1.15)); // rising takes longer than falling
+        // The camera has weight: it gathers speed and loses it, and never outruns what falls beside it. Rising takes
+        // longer than falling. Only somebody who is already far ahead of it makes it hurry.
+        const top = lerp((want < st.shown ? 0.2 : 0.26) * (1 + 5 * smoothstep(behind, 0.35, 0.75)), 1.6, smoothstep(st.shown, 0.9, 1.15));
         const go = clamp((damp(st.shown, want, st.riding ? 16 : 8, dt) - st.shown) / Math.max(dt, 1e-4), -top, top);
         this.pace = st.riding ? go : damp(this.pace, go, 11, dt);
-        const next = st.shown + this.pace * dt;
-        const over = (want - st.shown) * (want - next) <= 0;
-        if (over) this.pace = 0;
-        st.shown = over ? want : next;
+        next = st.shown + this.pace * dt;
+        if ((want - st.shown) * (want - next) <= 0) {
+          next = want;
+          this.pace = 0;
+        }
       }
-      this.lit = damp(this.lit, st.limit > 0 ? 1 : 0, calm ? 6 : 3, dt);
+      if (this.can(next)) st.shown = next;
+      else this.leap = true; // what lies between isn't there yet, but where they are is
     }
     const w = st.shown;
-    this.speed = damp(this.speed, (w - this.last) / Math.max(dt, 1e-3), 10, dt);
-    this.last = w;
+    this.speed = damp(this.speed, (w - this.before) / Math.max(dt, 1e-3), 10, dt);
+    this.before = w;
 
-    this.film(w, dt, time, calm);
+    this.stand(w, dt, time, calm);
     this.act(w, dt, time, calm);
     this.light(w, time, calm);
-    this.reflect(w);
+    if (!calm) this.blades.forEach((b, i) => b.rotateZ(dt * (i ? 1.15 : 3.4)));
+
+    const on = this.level < 3 && this.ready.has("market") && w > 0.42 && w < 4.6;
+    S.uRes.value.copy(this.size);
+    S.uMirrorOn.value = on ? 1 : 0;
+    if (!on) return;
+    const room = this.room.visible;
+    this.room.visible = false;
+    this.reflect();
+    this.room.visible = room;
   }
 
-  private film(w: number, dt: number, time: number, calm: boolean) {
+  private stand(w: number, dt: number, time: number, calm: boolean) {
     const cam = this.camera;
     const P = this.pose;
     cameraAt(w, cam.aspect, P);
@@ -658,12 +627,8 @@ export class EndWorld {
     if (!this.wired) this.wire(M);
     this.line.visible = w < 0.36;
     phone.visible = w < 0.4;
+    hand.visible = this.lead.visible = true;
   }
-  private wanted = 0;
-  private pace = 0;
-  private wound = 0;
-  private qa = new THREE.Quaternion();
-  private qb = new THREE.Quaternion();
 
   /** From the back of the set, over the edge of the pedestal, down to the receiver. Both ends are always attached. */
   private cord(w: number, dt: number, M: THREE.Matrix4, scale: number, hang: number, calm: boolean) {
@@ -768,8 +733,8 @@ export class EndWorld {
     S.uOut.value = clamp((w - 3.75) / 0.95, 0, 1) * 1.05;
     S.uLight.value = 1 - smoothstep(w, 3.9, 4.75);
 
-    this.room.visible = cam.position.y > H - 8;
-    this.market.visible = endState.limit > 1 && w > 0.318;
+    this.room.visible = this.ready.has("room") && cam.position.y > H - 8;
+    this.market.visible = this.ready.has("market") && w > 0.318;
     S.uReach.value = lerp(1.2, 9.5, smoothstep(w, 0.25, 0.3));
     S.uShow.value = clamp((w - 0.318) / 0.075, 0, 1);
 
@@ -778,12 +743,9 @@ export class EndWorld {
     const market = w > 0.385;
     const lamps = smoothstep(w, 0.385, 0.45) * S.uLight.value * 2.1;
     const rest = left(at.y);
-    for (const m of this.skins) {
-      if (m.envMap !== this.envRoom) m.envMap = this.envRoom;
-    }
     const env = market ? this.envMarket : this.envRoom;
     for (const m of this.handSkins) {
-      if (m.envMap !== env) m.envMap = env;
+      m.envMap = env;
       m.envMapIntensity = market ? 0.42 + lamps : lerp(0.42, 1, rest);
     }
     this.keyLight.intensity = 1.5 * (phoneSeen(cam.position.y) ? 1 : rest);
@@ -827,90 +789,30 @@ export class EndWorld {
     if (this.dust) this.dust.material.uniforms.uSize.value = this.size.y * 0.0056;
 
     this.post.room = above;
-    this.post.dark = 1 - this.lit;
     this.post.seed = calm ? 0.37 : (Math.floor(time * 24) * 0.6180339) % 1;
     this.post.grain = 0.02 * smoothstep(w, 0, 0.05);
-    this.post.bloom = 1 - above;
-  }
-
-  private reflect(w: number) {
-    const S = mat.shared;
-    S.uRes.value.copy(this.size);
-    const on = this.level < 3 && w > 0.42 && w < 4.6 && endState.limit > 1;
-    S.uMirrorOn.value = on ? 1 : 0;
-    if (!on || this.post.dark > 0.995) return;
-    const k = (this.tier === "high" ? 0.5 : 0.36) * (this.level > 1 ? 0.6 : 1);
-    const W = Math.max(4, Math.round(this.size.x * k));
-    const Hh = Math.max(4, Math.round(this.size.y * k));
-    if (this.mirror.width !== W || this.mirror.height !== Hh) this.mirror.setSize(W, Hh);
-    const m = this.mirrorCam;
-    m.projectionMatrix.copy(this.camera.projectionMatrix);
-    m.projectionMatrixInverse.copy(this.camera.projectionMatrixInverse);
-    m.matrixWorld.multiplyMatrices(this.flip, this.camera.matrixWorld);
-    m.matrixWorldInverse.copy(m.matrixWorld).invert();
-    const old = this.gl.getRenderTarget();
-    const tone = this.gl.toneMapping;
-    const room = this.room.visible;
-    this.room.visible = false;
-    this.gl.toneMapping = THREE.NoToneMapping;
-    this.gl.setRenderTarget(this.mirror);
-    this.gl.clear();
-    this.gl.render(this.scene, m);
-    this.gl.setRenderTarget(old);
-    this.gl.toneMapping = tone;
-    this.room.visible = room;
+    this.grade.set(this.post);
+    this.bloom.intensity = (1 - above) * (this.tier === "high" ? 0.62 : 0.5);
   }
 
   /** After a cut there is no momentum left over from where we were. */
   private settle() {
-    this.last = endState.shown;
-    this.speed = 0;
+    this.before = endState.shown;
+    this.pace = this.speed = 0;
     this.hung = endState.shown > 0.662;
     Object.assign(this.lag, { x: 0, z: 0, vx: 0, vz: 0 });
     Object.assign(this.swing, { x: 0.05, z: 0.02, y: 0, r: 0.12, vx: 0, vz: 0, vy: 0, vr: 0, hx: 0, hz: 0, hvx: 0, hvz: 0 });
   }
 
-  spinFans(dt: number) {
-    if (endState.calm) return;
-    this.blades.forEach((b, i) => b.rotateZ(dt * (i ? 1.15 : 3.4)));
-  }
-
-  /** Steps quality down (and carefully back up) from measured frame times. */
-  private govern(dt: number) {
-    if (dt > 1 || endState.limit < 1) return;
-    this.frames++;
-    this.spent += dt;
-    if (this.frames < 60 && this.spent < 3) return;
-    const ms = (this.spent / this.frames) * 1000;
-    this.frames = this.spent = 0;
-    this.crawl = this.level === 3 && ms > 90 ? this.crawl + 1 : 0;
-    if (this.crawl === 2) window.dispatchEvent(new Event(END_SLOW_EVENT));
-    if (ms > 23 && this.level < 3) {
-      this.level++;
-      this.good = -20;
-      this.onLevel(this.level);
-    } else if (ms < 17.2 && this.level > 0 && ++this.good > 12) {
-      this.level--;
-      this.good = -60;
-      this.onLevel(this.level);
-    }
-  }
-
   stats() {
-    const { memory, render } = this.gl.info;
-    return { geometries: memory.geometries, textures: memory.textures, triangles: render.triangles, level: this.level, limit: endState.limit, shown: endState.shown, hang: HANG };
+    return { ...super.stats(), limit: endState.limit, shown: endState.shown, hang: HANG };
   }
 
   dispose() {
-    this.abort.abort();
-    this.scene.remove(this.root);
+    super.dispose();
     this.scene.fog = null;
     this.scene.background = null;
-    for (const t of this.trash) {
-      t.dispose();
-      if (t instanceof THREE.Texture && t.image instanceof ImageBitmap) t.image.close();
-    }
     mat.shared.uMirror.value = null;
-    endState.limit = 0;
+    this.say(0);
   }
 }
