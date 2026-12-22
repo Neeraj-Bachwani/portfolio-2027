@@ -194,7 +194,7 @@ export function HumanAfterAll() {
       ScrollTrigger.create({
         trigger: root,
         start: () => `top top-=${window.innerHeight * 1.58}`,
-        endTrigger: "#about-magazine",
+        endTrigger: document.getElementById("about-magazine"), // an element: selector text would be scoped to this section
         end: "bottom top",
         onToggle: (self) => nav?.toggleAttribute("data-on-paper", self.isActive),
       });

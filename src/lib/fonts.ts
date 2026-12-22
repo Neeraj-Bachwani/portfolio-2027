@@ -1,4 +1,4 @@
-import { Big_Shoulders, Doto, Inter_Tight } from "next/font/google";
+import { Big_Shoulders, Doto, Inter_Tight, Shippori_Mincho } from "next/font/google";
 
 /** Oversized condensed display face (headlines, section titles). */
 export const display = Big_Shoulders({
@@ -30,4 +30,13 @@ export const mono = Doto({
   fallback: ["ui-monospace", "monospace"],
 });
 
-export const fontVariables = [display.variable, sans.variable, mono.variable].join(" ");
+/** Japanese book face. Only for the opening words of a transmission (sections/built), so it is not preloaded. */
+export const mincho = Shippori_Mincho({
+  subsets: ["latin"],
+  variable: "--font-shippori",
+  weight: "500",
+  display: "swap",
+  preload: false,
+});
+
+export const fontVariables = [display.variable, sans.variable, mono.variable, mincho.variable].join(" ");

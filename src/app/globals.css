@@ -259,3 +259,74 @@ html:has(body > [data-boot-screen]:not([data-leaving])) {
     animation: none;
   }
 }
+
+/* ---- THE_BUILT (sections/built) ---- */
+/* Real buttons lie over the televisions; the frame appears only when one is chosen. */
+.built-screen::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  min-width: 44px;
+  min-height: 44px;
+  opacity: 0;
+  transform: scale(1.05);
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.45s var(--ease-expo);
+  --c: var(--color-bone);
+  /* four corners cut from a border: gradients stall Chrome for a quarter of a second when they first show */
+  border: 2px solid var(--c);
+  clip-path: polygon(
+    0 0, 16px 0, 16px 16px, 0 16px, 0 0,
+    100% 0, 100% 16px, calc(100% - 16px) 16px, calc(100% - 16px) 0, 100% 0,
+    100% 100%, calc(100% - 16px) 100%, calc(100% - 16px) calc(100% - 16px), 100% calc(100% - 16px), 100% 100%,
+    0 100%, 0 calc(100% - 16px), 16px calc(100% - 16px), 16px 100%, 0 100%,
+    100% 100%, 100% 0
+  );
+}
+.built-screen:hover::after,
+.built-screen:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+.built-fade {
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+.built-fade[data-show="true"] {
+  opacity: 1;
+}
+/* The experience chosen for the shrine wins over the system-wide reduced-motion rule above. */
+[data-experience="cinematic"] .built-fade,
+[data-experience="cinematic"] .built-screen::after {
+  transition-duration: 0.5s !important;
+}
+[data-experience]:not([data-experience="cinematic"]) .built-screen::after {
+  transform: none;
+}
+/* A television in the photograph: one place in the wide picture, another in the tall one. */
+.built-hotspot {
+  left: var(--wl);
+  top: var(--wt);
+  width: var(--ww);
+  height: var(--wh);
+  transform: var(--wm);
+}
+@media (orientation: portrait) {
+  .built-hotspot {
+    left: var(--tl);
+    top: var(--tt);
+    width: var(--tw);
+    height: var(--th);
+    transform: var(--tm);
+  }
+}
+/* A still on the switched-off glass of the photograph: light only, softer towards the curve. */
+.built-glass {
+  border-radius: 9% / 11%;
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(farthest-side, #000 82%, rgb(0 0 0 / 0.55));
+}
+.built-glass img {
+  object-fit: fill; /* the glass is seen at an angle: squeeze, never crop */
+}

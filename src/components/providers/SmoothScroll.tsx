@@ -3,17 +3,17 @@
 import { useEffect, type ReactNode } from "react";
 import Lenis from "lenis";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useExperience } from "@/lib/experience";
 
 /**
  * Lenis smooth scrolling driven by GSAP's ticker, so ScrollTrigger and Lenis
- * share one animation frame and stay in sync. Disabled for reduced motion.
+ * share one animation frame and stay in sync. Only in the cinematic experience (see lib/experience).
  */
 export function SmoothScroll({ children }: { children: ReactNode }) {
-  const reducedMotion = useReducedMotion();
+  const smooth = useExperience() === "cinematic";
 
   useEffect(() => {
-    if (reducedMotion) return;
+    if (!smooth) return;
 
     const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.9 });
     lenis.on("scroll", ScrollTrigger.update);
@@ -26,7 +26,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       gsap.ticker.remove(tick);
       lenis.destroy();
     };
-  }, [reducedMotion]);
+  }, [smooth]);
 
   return <>{children}</>;
 }

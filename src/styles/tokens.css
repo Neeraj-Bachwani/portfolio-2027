@@ -24,6 +24,7 @@
   --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
   --font-sans: var(--font-inter-tight), system-ui, sans-serif;
   --font-mono: var(--font-doto), ui-monospace, monospace;
+  --font-mincho: var(--font-shippori), "Hiragino Mincho ProN", Georgia, serif;
 
   /* Fluid display sizes for oversized condensed headlines */
   --text-mega: clamp(4.5rem, 16vw, 18rem);

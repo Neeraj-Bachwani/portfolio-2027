@@ -48,6 +48,11 @@ const ERRORS: Record<string, string> = {
   archive: "Transmission failed. Try again.",
 };
 
+/** crypto.randomUUID only exists on https and localhost; a phone testing over http://192.168… has neither. */
+const uuid = () =>
+  crypto.randomUUID?.() ??
+  "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
+
 const mono = "annotation";
 const mid = (a: Pt, b: Pt): Pt => ({
   x: (a.x + b.x) / 2,
@@ -200,7 +205,7 @@ export function Notebook() {
 
   // A changed draft is a new draft.
   useEffect(() => {
-    draftKey.current = crypto.randomUUID();
+    draftKey.current = uuid();
   }, [text, history]);
 
   const strokes = visible(history);
@@ -497,6 +502,8 @@ export function Notebook() {
               <label htmlFor="nb-text" className="sr-only">
                 Your idea
               </label>
+              {/* overscroll-auto: lenis.css contains overscroll on [data-lenis-prevent], and Chrome applies that
+                  even with nothing to scroll, so a swipe starting here could never move the page. */}
               <textarea
                 id="nb-text"
                 data-lenis-prevent
@@ -508,7 +515,7 @@ export function Notebook() {
                   if (status.state === "error") setStatus({ state: "idle" });
                 }}
                 placeholder="I've always wondered what would happen if..."
-                className="nb-ruled size-full resize-none bg-transparent py-[0.55rem] pr-5 pl-14 text-[1.05rem] leading-8 text-ink outline-none placeholder:text-ash/70 md:pl-16"
+                className="nb-ruled size-full overscroll-auto! resize-none bg-transparent py-[0.55rem] pr-5 pl-14 text-[1.05rem] leading-8 text-ink outline-none placeholder:text-ash/70 md:pl-16"
               />
               <span
                 aria-hidden="true"

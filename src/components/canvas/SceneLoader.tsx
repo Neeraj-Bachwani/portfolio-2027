@@ -13,3 +13,9 @@ export const ChromeArtifact = dynamic(() => import("./artifact/ChromeArtifact"),
   ssr: false,
   loading: () => null,
 });
+
+// THE_BUILT: the walk-through shrine (mounted only when the visitor gets close).
+export const BuiltCanvas = dynamic(() => import("./built/BuiltCanvas"), {
+  ssr: false,
+  loading: () => null,
+});
