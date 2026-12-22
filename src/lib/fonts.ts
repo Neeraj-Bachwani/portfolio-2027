@@ -34,7 +34,7 @@ export const mono = Doto({
 export const mincho = Shippori_Mincho({
   subsets: ["latin"],
   variable: "--font-shippori",
-  weight: "500",
+  weight: ["500", "800"],
   display: "swap",
   preload: false,
 });

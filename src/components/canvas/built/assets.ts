@@ -22,8 +22,8 @@ async function get(url: string, signal: AbortSignal) {
 }
 
 /** Decodes off the main thread. Single-channel maps go up as R8 (a quarter of the memory). */
-export async function loadMap(name: string, tier: Tier, grey: boolean, signal: AbortSignal, anisotropy = 8) {
-  const blob = new Blob([await get(`/textures/built/${name}${suffix(tier)}.avif`, signal)], { type: "image/avif" });
+export async function loadMap(name: string, tier: Tier, grey: boolean, signal: AbortSignal, anisotropy = 8, dir = "built") {
+  const blob = new Blob([await get(`/textures/${dir}/${name}${suffix(tier)}.avif`, signal)], { type: "image/avif" });
   const bmp = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
   const t = new THREE.Texture(bmp);
   t.format = grey ? THREE.RedFormat : THREE.RGBAFormat;
@@ -38,8 +38,8 @@ export async function loadMap(name: string, tier: Tier, grey: boolean, signal: A
   return t;
 }
 
-export async function loadZone(z: ZoneId, tier: Tier, signal: AbortSignal) {
-  const file = await get(`/models/built/${z}${suffix(tier)}.glb`, signal);
+export async function loadZone(z: string, tier: Tier, signal: AbortSignal, dir = "built") {
+  const file = await get(`/models/${dir}/${z}${suffix(tier)}.glb`, signal);
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file, "");
   const parts: Record<string, THREE.Mesh> = {};
   gltf.scene.updateMatrixWorld(true);

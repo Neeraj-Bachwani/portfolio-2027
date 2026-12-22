@@ -19,13 +19,15 @@ type Props = {
   /** The 3D is running, but far below a watchable rate. */
   slow: boolean;
   quiet: boolean;
+  /** The places the menu can go to. */
+  rooms?: readonly { id: string; name: string }[];
 };
 
 /**
  * A small switch in the corner of the shrine. It also lists the rooms, so
  * nobody has to travel by scrolling: each link fades straight to its room.
  */
-export function ExperienceSetting({ value, onChange, onRoom, blocked, slow, quiet }: Props) {
+export function ExperienceSetting({ value, onChange, onRoom, blocked, slow, quiet, rooms = ROOMS }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -83,7 +85,7 @@ export function ExperienceSetting({ value, onChange, onRoom, blocked, slow, quie
           {!blocked && slow && value !== "static" && <p className="mt-1 text-sm leading-snug text-bone/70">3D is running slowly on this device. Static shows the same rooms.</p>}
           <nav aria-label="Rooms" className="mt-3 border-t border-ash pt-3">
             <ul className="flex flex-wrap gap-x-5">
-              {ROOMS.map((r, i) => (
+              {rooms.map((r, i) => (
                 <li key={r.id}>
                   <button
                     type="button"

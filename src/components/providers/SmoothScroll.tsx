@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import Lenis from "lenis";
+import { smooth as page } from "@/lib/jump";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { useExperience } from "@/lib/experience";
 
@@ -16,6 +17,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     if (!smooth) return;
 
     const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.9 });
+    page.lenis = lenis;
     lenis.on("scroll", ScrollTrigger.update);
 
     const tick = (time: number) => lenis.raf(time * 1000);
@@ -24,6 +26,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
 
     return () => {
       gsap.ticker.remove(tick);
+      page.lenis = null;
       lenis.destroy();
     };
   }, [smooth]);

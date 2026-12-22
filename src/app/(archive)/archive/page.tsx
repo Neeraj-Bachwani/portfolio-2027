@@ -2,18 +2,14 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireArchivist } from "@/lib/server/archive/session";
 import { hrefFor, loadEntries, loadStats, PAGE_SIZE, parseFilters, type Filters, type Kind, type Stats } from "@/lib/server/archive/entries";
-import { signOut } from "./login/actions";
+import { loadInquiryStats } from "@/lib/server/archive/inquiries";
 import { EntryList } from "./EntryList";
+import { ArchiveHead, Rooms } from "./Head";
 
 export default function ArchivePage({ searchParams }: PageProps<"/archive">) {
   return (
     <main className="mx-auto min-h-dvh max-w-[1500px] px-4 pb-16 pt-4 md:px-10 md:pt-7">
-      <header className="annotation flex items-center justify-between gap-4 border-b border-graphite pb-3 text-smoke">
-        <span>SPECIMEN_NB // Internal system</span>
-        <Suspense fallback={<span>Session // verifying</span>}>
-          <SessionBadge />
-        </Suspense>
-      </header>
+      <ArchiveHead />
 
       <section className="grid gap-3 border-b border-graphite py-8 md:grid-cols-[1fr_auto] md:items-end md:py-12">
         <div>
@@ -32,20 +28,6 @@ export default function ArchivePage({ searchParams }: PageProps<"/archive">) {
   );
 }
 
-async function SessionBadge() {
-  const who = await requireArchivist();
-  return (
-    <span className="flex items-center gap-4">
-      <span className="hidden max-w-[28ch] truncate sm:inline">Archivist // {who.email}</span>
-      <form action={signOut}>
-        <button type="submit" className="annotation text-bone! underline decoration-ash underline-offset-4 hover:text-signal!">
-          Log out
-        </button>
-      </form>
-    </span>
-  );
-}
-
 function Loading() {
   return (
     <p className="annotation py-16 text-smoke" aria-live="polite">
@@ -57,11 +39,12 @@ function Loading() {
 async function Index({ searchParams }: { searchParams: PageProps<"/archive">["searchParams"] }) {
   const who = await requireArchivist();
   const f = parseFilters(await searchParams);
-  const [stats, { entries, count }] = await Promise.all([loadStats(who), loadEntries(who, f)]);
+  const [stats, { entries, count }, inbox] = await Promise.all([loadStats(who), loadEntries(who, f), loadInquiryStats(who)]);
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
   return (
     <>
+      <Rooms here="unbuilt" unread={inbox?.unread ?? 0} />
       <Overview stats={stats} f={f} />
       <Controls f={f} count={count} />
       <EntryList key={hrefFor(f, {})} entries={entries} />

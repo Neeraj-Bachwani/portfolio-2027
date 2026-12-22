@@ -1,8 +1,8 @@
 import { getImageProps } from "next/image";
-import type { ROOMS } from "./rooms";
+type StillImage = { src: string; width: number; height: number };
 
 /** One photograph of a room: composed for wide screens and, separately, for tall ones. */
-export function Still({ room, alt, eager }: { room: (typeof ROOMS)[number]; alt: string; eager?: boolean }) {
+export function Still({ room, alt, eager }: { room: { wide: StillImage; tall: StillImage }; alt: string; eager?: boolean }) {
   const common = { alt, sizes: "100vw", quality: 75, loading: eager ? ("eager" as const) : ("lazy" as const) };
   const tall = getImageProps({ ...common, ...room.tall }).props;
   const { props } = getImageProps({ ...common, ...room.wide });

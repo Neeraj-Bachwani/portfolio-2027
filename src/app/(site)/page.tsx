@@ -3,7 +3,7 @@ import { Hero } from "@/sections/hero/Hero";
 import { HumanAfterAll } from "@/sections/about/HumanAfterAll";
 import { AboutSpread } from "@/sections/about/AboutSpread";
 import { Built } from "@/sections/built/Built";
-import { ContactLanding } from "@/sections/built/ContactLanding";
+import { End } from "@/sections/end/End";
 
 export default function Home() {
   return (
@@ -14,7 +14,7 @@ export default function Home() {
         <HumanAfterAll />
         <AboutSpread />
         <Built />
-        <ContactLanding />
+        <End />
       </main>
     </>
   );

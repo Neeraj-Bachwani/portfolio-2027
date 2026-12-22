@@ -17,7 +17,7 @@ export const shared = {
   uTune: { value: 0 },
 };
 
-const LIGHT = /* glsl */ `
+export const LIGHT = /* glsl */ `
 vec3 decode(sampler2D l, sampler2D c, vec2 uv, float range){
   float y = pow(texture2D(l, uv).r, 2.6) * range;
   return y * pow(texture2D(c, uv).rgb, vec3(2.2));
@@ -33,7 +33,7 @@ vec3 finish(vec3 c, vec3 wp){
   return clamp(mix(c, uFog, f) * uReveal * (1. - .62 * uLean), 0., 60.);
 }`;
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float h1(float n){ return fract(sin(n * 91.3458) * 47453.5453); }
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }`;
@@ -43,7 +43,7 @@ export type ZoneFog = { uFog: { value: THREE.Color }; uFogD: { value: number }; 
 const base = (fog: ZoneFog, uniforms: Record<string, THREE.IUniform>, vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) =>
   new THREE.ShaderMaterial({ uniforms: { ...shared, ...fog, ...uniforms }, vertexShader, fragmentShader, side: THREE.DoubleSide, toneMapped: false, ...extra });
 
-const VERT = /* glsl */ `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const VERT = /* glsl */ `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 /** Everything solid: Cycles light, read from the atlas. */
 export function bakedMaterial(fog: ZoneFog, l: THREE.Texture, c: THREE.Texture, screen?: THREE.Texture, gain = 1) {
