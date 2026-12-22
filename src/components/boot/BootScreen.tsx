@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { boot, BOOT_ORDER, type BootSnapshot, type BootTask } from "@/lib/boot";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
@@ -30,7 +30,6 @@ const serverSnap = () => boot.get();
 export function BootScreen() {
   const snap = useSyncExternalStore(boot.subscribe, boot.get, serverSnap);
   const reducedMotion = useReducedMotion();
-  const root = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(() => boot.isDone());
   const [skippable, setSkippable] = useState(false);
@@ -43,14 +42,6 @@ export function BootScreen() {
     const giveUp = window.setTimeout(() => setLeaving(true), GIVE_UP_AFTER);
     return () => [plan, skip, giveUp].forEach(clearTimeout);
   }, []);
-
-  // Everything behind the screen is inert while it's up (no focus, no clicks).
-  useEffect(() => {
-    if (gone) return;
-    const others = [...document.body.children].filter((el) => el !== root.current) as HTMLElement[];
-    others.forEach((el) => (el.inert = true));
-    return () => others.forEach((el) => (el.inert = false));
-  }, [gone]);
 
   // Complete: let 100% paint for one frame, then leave.
   useEffect(() => {
@@ -72,7 +63,6 @@ export function BootScreen() {
   const pct = Math.floor(snap.progress * 100);
   return (
     <div
-      ref={root}
       data-boot-screen
       data-leaving={leaving ? "" : undefined}
       data-lenis-prevent
@@ -159,4 +149,19 @@ function tierLine(snap: BootSnapshot) {
   if (!snap.plan) return "Probing device";
   if (!snap.plan.includes("model")) return "Static specimen (no WebGL)";
   return "Real-time specimen (WebGL)";
+}
+
+/**
+ * Makes the page behind the boot screen inert (no focus, no clicks) until it
+ * hands over. React renders the attribute itself, and only after hydration
+ * (the server snapshot says "not booting"), so the server HTML and the first
+ * client render match, and without JavaScript nothing is ever inert.
+ */
+export function BootGate({ children }: { children: ReactNode }) {
+  const booting = useSyncExternalStore(boot.subscribe, () => !boot.get().done, () => false);
+  return (
+    <div className="contents" inert={booting}>
+      {children}
+    </div>
+  );
 }

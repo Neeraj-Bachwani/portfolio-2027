@@ -3,7 +3,7 @@ import { fontVariables } from "@/lib/fonts";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import { GrainOverlay } from "@/components/ui/GrainOverlay";
 import { ChromeCursor } from "@/components/ui/ChromeCursor";
-import { BootScreen } from "@/components/boot/BootScreen";
+import { BootGate, BootScreen } from "@/components/boot/BootScreen";
 import "../globals.css";
 
 export const metadata: Metadata = {
@@ -27,9 +27,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-dvh bg-void text-bone">
         <BootScreen />
-        <SmoothScroll>{children}</SmoothScroll>
-        <GrainOverlay />
-        <ChromeCursor />
+        <BootGate>
+          <SmoothScroll>{children}</SmoothScroll>
+          <GrainOverlay />
+          <ChromeCursor />
+        </BootGate>
       </body>
     </html>
   );
