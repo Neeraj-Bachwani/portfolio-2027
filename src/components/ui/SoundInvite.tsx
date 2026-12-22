@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "@/lib/gsap";
-import { audio } from "@/lib/audio/engine";
+import { audio, useSound } from "@/lib/audio/engine";
 import { onBootDone } from "@/lib/boot";
 import { useExperience } from "@/lib/experience";
 import { CtlGlyph } from "./Ctl";
@@ -21,7 +21,8 @@ const home = () => [...document.querySelectorAll<HTMLElement>("[data-site-nav] .
  */
 export function SoundInvite() {
   const [open, setOpen] = useState(false);
-  const [on, setOn] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const sound = useSound();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const leaving = useRef(false);
@@ -30,7 +31,7 @@ export function SoundInvite() {
   useEffect(
     () =>
       onBootDone(() => {
-        if (audio.isOn()) return;
+        if (audio.wanted()) return; // asked and answered on an earlier visit: the menu's mark waits for the first tap
         document.documentElement.dataset.invite = "out";
         setOpen(true);
       }),
@@ -47,7 +48,7 @@ export function SoundInvite() {
     if (document.activeElement === button.current) to?.focus({ preventScroll: true });
     const html = document.documentElement;
     const tl = gsap.timeline({
-      delay: audio.isOn() ? 0.4 : 0, // long enough to see the bars rise
+      delay: audio.wanted() ? 0.4 : 0, // long enough to see the bars rise
       onComplete: () => {
         html.dataset.invite = "home";
         window.setTimeout(() => delete html.dataset.invite, 900);
@@ -100,12 +101,14 @@ export function SoundInvite() {
       <button
         ref={button}
         type="button"
-        data-lit={on}
+        data-sound={sound}
+        data-lit={sound === "on"}
+        data-pressed={pressed || undefined}
         className="invite-button"
         onClick={() => {
           if (leaving.current) return;
-          audio.set(true);
-          setOn(true);
+          audio.press();
+          setPressed(true);
         }}
       >
         <CtlGlyph glyph="sound" />

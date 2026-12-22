@@ -4,7 +4,7 @@
  * SYSTEM BOOT: what the hero needs before it may be shown, and how far along
  * each piece is. Progress is reported by the code that does the work (font
  * loading, the WebGL runtime chunk, the model's bytes, shader warm-up), never
- * by a timer. Everything else (the shard model, the cursor sprite, About's
+ * by a timer. Everything else (the later scenes, the cursor sprite, About's
  * images) loads after the reveal so it never competes for bandwidth.
  * Plain module state, read by the boot screen through useSyncExternalStore;
  * no three.js here, so it costs the initial bundle a few hundred bytes.
@@ -27,6 +27,8 @@ export type BootSnapshot = {
   progress: number;
   /** Every planned task is ok, skipped or failed. */
   complete: boolean;
+  /** It is taking long enough to say so, to offer a way in, and to get the still picture ready. */
+  slow: boolean;
   /** The boot screen has handed over to the hero (once per page load). */
   done: boolean;
 };
@@ -37,11 +39,12 @@ let snap: BootSnapshot = {
   tasks: { fonts: fresh(), runtime: fresh(), model: fresh(), scene: fresh() },
   progress: 0,
   complete: false,
+  slow: false,
   done: false,
 };
 const listeners = new Set<() => void>();
 
-function commit(tasks: BootSnapshot["tasks"], plan = snap.plan, done = snap.done) {
+function commit(tasks: BootSnapshot["tasks"], plan = snap.plan, done = snap.done, slow = snap.slow) {
   let progress = 0;
   let complete = false;
   if (plan) {
@@ -49,15 +52,15 @@ function commit(tasks: BootSnapshot["tasks"], plan = snap.plan, done = snap.done
     progress = plan.reduce((s, t) => s + WEIGHT[t] * tasks[t].progress, 0) / total;
     complete = plan.every((t) => tasks[t].status === "ok" || tasks[t].status === "skip" || tasks[t].status === "fail");
   }
-  snap = { plan, tasks, progress: complete ? 1 : Math.min(progress, 0.999), complete, done };
+  snap = { plan, tasks, progress: complete ? 1 : Math.min(progress, 0.999), complete, slow, done };
   listeners.forEach((l) => l());
 }
 
 function set(task: BootTask, next: TaskState) {
-  if (snap.done) return;
   const prev = snap.tasks[task];
   if (prev.status === "ok" || prev.status === "skip" || prev.status === "fail") return;
   if (next.progress < prev.progress && next.status === "load") next = { ...next, progress: prev.progress };
+  if (next.status !== prev.status) performance.mark?.(`boot:${task}:${next.status}`); // shows up in the browser's own profiler
   commit({ ...snap.tasks, [task]: next });
 }
 
@@ -85,6 +88,10 @@ export const boot = {
   /** Counts as finished (never traps the visitor); the owner shows a fallback. */
   fail(task: BootTask, detail?: string) {
     set(task, { progress: 1, status: "fail", detail });
+  },
+
+  slow() {
+    if (!snap.complete && !snap.done) commit(snap.tasks, snap.plan, snap.done, true);
   },
 
   /** Hand over to the hero. Idempotent. */

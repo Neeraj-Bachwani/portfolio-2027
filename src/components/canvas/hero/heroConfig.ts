@@ -1,16 +1,14 @@
 /**
  * Tunable values for the hero sculpture. Model space: bust height = 2 units,
- * centred at the origin, face pointing +Z after FRONT_YAW is applied.
+ * centred at the origin, face pointing +Z.
  */
 export const HERO = {
-  model: "/models/bust.glb",
-  /** Same surface cut into thick plates (scripts/prepare-shards.mjs). */
-  shards: "/models/bust-shards.glb",
-  /** File sizes, for byte progress when the response is compressed (no Content-Length). */
-  bytes: { model: 594_556, shards: 1_842_488 },
-
-  /** Yaw (radians) applied to the raw scan so the face looks down +Z. */
-  frontYaw: 0,
+  /** scripts/prepare-bust.mjs. File sizes are for byte progress when the response is compressed (no Content-Length). */
+  model: {
+    large: { file: "/models/bust.glb", bytes: 594_556 },
+    /** 60,000 triangles instead of 140,000: on a phone's screen still one for every few pixels. */
+    small: { file: "/models/bust-lo.glb", bytes: 263_904 },
+  },
 
   /** Ocular light band (model-space Y of the eye line, half-height). */
   band: { y: 0.09, width: 0.042 },
@@ -33,7 +31,7 @@ export const HERO = {
    * face the viewer + camera push-in, the ocular band scans the head and the
    * cut lines ignite behind it, the head breaks into plates, and the plates
    * dissolve into ASCII and then nothing.
-   * The bust is swapped for the (identical) plate mesh at scan[0].
+   * The bust is swapped for the (identical) plates at scan[0]; see plates.ts.
    */
   exit: {
     face: [0.0, 0.2] as [number, number],

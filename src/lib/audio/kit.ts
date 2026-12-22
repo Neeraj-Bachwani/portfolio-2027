@@ -45,7 +45,7 @@ export function kit(stage: Stage) {
   };
   const echo = (name: SoundName, to: AudioNode) => {
     const c = stage.node(ctx.createConvolver());
-    c.buffer = stage.buffer(name);
+    stage.when(name, (b) => void (c.buffer = b));
     c.connect(to);
     return c;
   };

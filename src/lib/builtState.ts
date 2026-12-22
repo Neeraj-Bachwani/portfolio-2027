@@ -1,3 +1,5 @@
+import { live } from "./live";
+
 /**
  * Shared, mutable state of THE_BUILT. Written by ScrollTrigger and the DOM,
  * read inside the frame loop (no React renders while scrolling).
@@ -11,8 +13,9 @@ export const builtState = {
   hover: -1,
   /** Project index the camera is leaning in to, or -1. */
   focus: -1,
-  /** Camera progress actually shown (it waits for rooms that are still loading). */
+  /** What is actually seen: where the camera is on its way there, or the photograph that stands in for it. */
   shown: 0,
+  live: live(),
   /** The glass of the set being watched, in CSS pixels of the canvas. */
   glass: { x: 0, y: 0, w: 0, h: 0 },
   /** 0 → 1 as the camera settles in front of the chosen set. The typography is timed on this. */
@@ -27,8 +30,6 @@ export const builtState = {
   still: false,
   /** Reduced motion: live 3D, but nothing moves by itself (see lib/experience). */
   calm: false,
-  /** True while the camera is held back by loading. */
-  waiting: true,
 };
 
 /** DOM boxes the scene pins over the five project screens. */
@@ -40,7 +41,3 @@ export const SETTLED = 0.62;
 export const CAIRN_RANGE = [0.615, 0.8] as const;
 /** Scroll position the project links jump to. */
 export const CAIRN_STOP = 0.725;
-
-export const BUILT_ROOM_EVENT = "built:room";
-/** The lowest quality level still renders far too slowly. */
-export const BUILT_SLOW_EVENT = "built:slow";

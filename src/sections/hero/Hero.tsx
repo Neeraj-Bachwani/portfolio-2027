@@ -1,18 +1,25 @@
 "use client";
 
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { HeroCanvas } from "@/components/canvas/SceneLoader";
+import { flushSync } from "react-dom";
 import { useHeroCapabilities } from "@/hooks/useHeroCapabilities";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { audio } from "@/lib/audio/engine";
 import { hero } from "@/lib/audio/hero";
 import { heroState, HERO_INTRO_EVENT } from "@/lib/heroState";
 import { boot, onBootDone, type BootTask } from "@/lib/boot";
+import { asset } from "@/lib/asset";
+import { device } from "@/lib/device";
 import { loadBustBuffer } from "@/lib/heroAssets";
+import { loadHeroRuntime, type HeroRuntime } from "@/lib/heroRuntime";
+import { persist } from "@/lib/persist";
 import { restoreScramble, scrambleIn } from "@/lib/scramble";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { HeroOverlay } from "./HeroOverlay";
 import { createAsciiHeadline } from "./asciiHeadline";
+
+// The scene's code starts downloading as soon as this file runs, while React is still going over the page.
+if (typeof window !== "undefined" && device().webgl) loadHeroRuntime().catch(() => {}); // reported below
 
 /**
  * Hero section: a 300svh scroll track with a sticky full-screen stage.
@@ -27,48 +34,70 @@ export function Hero() {
   const [inView, setInView] = useState(true);
   const [grabbing, setGrabbing] = useState(false);
   const lastPos = useRef({ x: 0, y: 0 });
+  // Mounted by hand once its code is here: a lazy component would be held back by React's fallback throttle (300 ms).
+  const [HeroCanvas, setHeroCanvas] = useState<HeroRuntime["default"] | null>(null);
+  /** The scene is drawing: true from just before the boot screen leaves, unless something went wrong or the visitor didn't wait. */
+  const [live, setLive] = useState(false);
   const revealed = useSyncExternalStore(boot.subscribe, () => boot.get().done, () => false);
-  // Model, runtime or GPU unavailable: the still takes over (the boot still completes).
+  const slow = useSyncExternalStore(boot.subscribe, () => boot.get().slow, () => false);
   const failed = useSyncExternalStore(
     boot.subscribe,
-    () => (["runtime", "model", "scene"] as const).some((t) => boot.get().tasks[t].status === "fail"),
+    () => (["runtime", "model"] as const).some((t) => boot.get().tasks[t].status === "fail"),
     () => false,
   );
+  // The still stands in for a scene that can't be drawn, isn't ready yet (fetched
+  // while a slow boot is still going on) or was taken away by the browser.
+  const still = caps.webgl === false || slow || (revealed && !live);
 
-  // Without a model or runtime there's no scene to warm: the still is ready now.
+  // Without a model or runtime there's no scene to wait for: the still is ready now.
   useEffect(() => {
-    if (failed) boot.fail("scene", "STILL IMAGE");
+    if (failed) boot.ok("scene", "STILL IMAGE");
   }, [failed]);
 
-  // Tell the boot screen what this visit waits for, and start the critical
-  // downloads now, in parallel: the WebGL runtime chunk and the bust's bytes.
+  // Tell the boot screen what this visit waits for.
   useEffect(() => {
     if (caps.webgl === null) return;
     const tasks: BootTask[] = ["fonts"];
     if (caps.webgl) tasks.push("runtime", "model", "scene");
     boot.plan(tasks);
     if (!caps.webgl) return;
-    import("@/components/canvas/hero/HeroCanvas").then(
-      () => boot.ok("runtime"),
+    loadBustBuffer().catch(() => {}); // reported to the boot screen
+    return persist(
+      loadHeroRuntime,
+      (m) => {
+        boot.ok("runtime");
+        setHeroCanvas(() => m.default);
+      },
       () => boot.fail("runtime", "UNAVAILABLE"),
     );
-    loadBustBuffer().catch(() => {}); // reported to the boot screen; the still takes over
   }, [caps.webgl]);
 
   // Pause rendering when the hero is off screen.
+  const near = useRef(true);
   useEffect(() => {
     const el = section.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: "100px" });
-    io.observe(el);
-    return () => io.disconnect();
+    const seen = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: "100px" });
+    const heard = new IntersectionObserver(([e]) => (near.current = e.isIntersecting), { rootMargin: "100% 0px" });
+    seen.observe(el);
+    heard.observe(el);
+    // The observer answers a frame late. Jumping back up from far away that frame would
+    // still hold the end of the scene, all but dark, so the scroll itself wakes it as well.
+    const scrolled = () => {
+      if (el.getBoundingClientRect().bottom > -100) flushSync(() => setInView(true));
+    };
+    window.addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", scrolled);
+      seen.disconnect();
+      heard.disconnect();
+    };
   }, []);
 
   useEffect(() => {
     const seat = audio.join(hero);
     const tick = (_: number, ms: number) => {
-      const r = section.current!.getBoundingClientRect();
-      seat.tick(ms / 1000, heroState.introStarted && heroState.scroll < 0.9 && r.bottom > window.innerHeight * 0.9, r.bottom > -window.innerHeight);
+      seat.tick(ms / 1000, heroState.introStarted && heroState.scroll < 0.9 && near.current, near.current);
     };
     gsap.ticker.add(tick);
     return () => {
@@ -193,6 +222,7 @@ export function Hero() {
         .to(q('[data-scroll="annotations"]'), { autoAlpha: 0, duration: 0.1 }, 0.02)
         .to(q('[data-scroll="chrome"]'), { autoAlpha: 0, duration: 0.12 }, 0.04)
         .to(q('[data-scroll="rings"]'), { scale: 1.6, autoAlpha: 0, duration: 0.3 }, 0)
+        .to(q('[data-scroll="still"]'), { autoAlpha: 0, duration: 0.4 }, 0.5)
         .set({}, {}, 1);
 
       return () => {
@@ -221,15 +251,17 @@ export function Hero() {
         }`}
         style={{ touchAction: "pan-y" }}
       >
-        {caps.webgl && !failed && (
-          <div className="absolute inset-0">
-            <CanvasBoundary onError={() => boot.fail("scene", "GPU UNAVAILABLE")}>
+        <div data-scroll="still" aria-hidden className="absolute inset-0">
+          {still && <HeroStill />}
+        </div>
+        {HeroCanvas && (
+          <div className={`absolute inset-0 transition-opacity duration-1000 ${live || !revealed ? "" : "opacity-0"}`}>
+            <CanvasBoundary onError={() => boot.ok("scene", "STILL IMAGE")}>
               {/* Keeps rendering until the reveal, so shaders are warm even if the page loads scrolled. */}
-              <HeroCanvas quality={caps.quality} active={inView || !revealed} />
+              <HeroCanvas quality={caps.quality} active={inView || !revealed} onLive={setLive} />
             </CanvasBoundary>
           </div>
         )}
-        {(caps.webgl === false || failed) && <HeroFallback />}
         <HeroOverlay touch={caps.touch} />
       </div>
     </section>
@@ -250,13 +282,12 @@ class CanvasBoundary extends Component<{ onError: () => void; children: ReactNod
   }
 }
 
-/** Shown when WebGL is unavailable: a still of the sculpture. */
-function HeroFallback() {
+/** The sculpture as a still, in the exact place of the live one (.hero-still in globals.css). */
+function HeroStill() {
   return (
-    <div
-      aria-hidden
-      className="absolute inset-0 bg-cover bg-[position:68%_50%] opacity-90"
-      style={{ backgroundImage: "url(/images/hero-fallback.jpg)" }}
-    />
+    <picture>
+      <source media="(min-aspect-ratio: 115/100)" srcSet={asset("/stills/hero-wide.webp")} />
+      <img src={asset("/stills/hero-tall.webp")} alt="" fetchPriority="high" className="hero-still" />
+    </picture>
   );
 }

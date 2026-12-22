@@ -1,37 +1,23 @@
 "use client";
 
-import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BuiltCanvas } from "@/components/canvas/SceneLoader";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Place } from "@/components/scene/Place";
 import { useHeroCapabilities } from "@/hooks/useHeroCapabilities";
 import { audio } from "@/lib/audio/engine";
 import { shrine } from "@/lib/audio/shrine";
-import { onBootDone } from "@/lib/boot";
-import { builtDom, builtState, BUILT_ROOM_EVENT, BUILT_SLOW_EVENT, CAIRN_STOP } from "@/lib/builtState";
+import { builtDom, builtState, CAIRN_STOP } from "@/lib/builtState";
 import { setExperience, useExperience, type Experience } from "@/lib/experience";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import type { Tier } from "@/lib/device";
 import { jump } from "@/lib/jump";
+import { route } from "@/lib/route";
 import { Shortcut } from "@/components/guide/Shortcut";
 import { ExperienceSetting } from "./ExperienceSetting";
 import { ProjectIndex } from "./ProjectIndex";
 import { PROJECTS } from "@/content/projects";
 import { roomAt, ROOMS } from "./rooms";
 import { StaticWalk } from "./StaticWalk";
-import { Still } from "./Still";
 import { Transmission } from "./Transmission";
-
-/** If the GPU context or the runtime fails, the photographs take over. */
-class Fallback extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch() {
-    this.props.onFail();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 /** Scroll to a room of whichever version is on the page. */
 function scrollToRoom(i: number) {
@@ -39,8 +25,7 @@ function scrollToRoom(i: number) {
   if (!el) return;
   const still = el.querySelector(`[data-room="${i}"]`);
   if (still) return still.scrollIntoView({ block: "start", behavior: "instant" });
-  const top = el.getBoundingClientRect().top + window.scrollY;
-  window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * ROOMS[i].stop, behavior: "instant" });
+  jump(el.getBoundingClientRect().top + window.scrollY + (el.offsetHeight - window.innerHeight) * ROOMS[i].stop);
 }
 
 /** The room on screen in the static version, or -1 when the visitor is elsewhere on the page. */
@@ -96,16 +81,11 @@ export function Built() {
   const [slow, setSlow] = useState(false);
   const [project, setProject] = useState(false);
   const fail = useCallback(() => setFailed(true), []);
+  const struggle = useCallback(() => setSlow(true), []);
   const blocked = caps.webgl === false || failed;
   const mode: Experience = blocked ? "static" : value;
   const isStatic = mode === "static";
   useShrineSound(isStatic);
-
-  useEffect(() => {
-    const on = () => setSlow(true);
-    window.addEventListener(BUILT_SLOW_EVENT, on);
-    return () => window.removeEventListener(BUILT_SLOW_EVENT, on);
-  }, []);
 
   // The two versions differ in length: keep the visitor in the room they were in.
   const from = useRef(-1);
@@ -129,7 +109,7 @@ export function Built() {
 
   return (
     <div data-experience={mode}>
-      {isStatic ? <StaticWalk onProject={setProject} /> : <Walk tier={caps.quality} calm={mode === "calm"} ready={caps.webgl !== null} onFail={fail} onProject={setProject} />}
+      {isStatic ? <StaticWalk onProject={setProject} /> : <Walk tier={caps.webgl === null ? null : caps.quality} calm={mode === "calm"} onFail={fail} onSlow={struggle} onProject={setProject} />}
       {/* Zero height: follows the bottom of the screen through the whole section, without taking part in its length. */}
       <div className="pointer-events-none sticky bottom-0 z-20 h-0">
         <ExperienceSetting value={value} onChange={change} onRoom={scrollToRoom} blocked={blocked} slow={slow} quiet={project} />
@@ -138,53 +118,20 @@ export function Built() {
   );
 }
 
-type WalkProps = { tier: "high" | "low"; calm: boolean; ready: boolean; onFail: () => void; onProject: (open: boolean) => void };
+type WalkProps = { tier: Tier | null; calm: boolean; onFail: () => void; onSlow: () => void; onProject: (open: boolean) => void };
 
-function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
+function Walk({ tier, calm, onFail, onSlow, onProject }: WalkProps) {
   const section = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const [near, setNear] = useState(false);
-  const [inView, setInView] = useState(false);
-  const [booted, setBooted] = useState(false);
   const [atCairn, setAtCairn] = useState(false);
   const [open, setOpen] = useState(-1);
-  const [limit, setLimit] = useState(0);
-  const [losses, setLosses] = useState(0);
+  const [waiting, setWaiting] = useState(false);
 
-  useEffect(() => onBootDone(() => setBooted(true)), []);
   useEffect(() => {
     builtState.calm = calm;
   }, [calm]);
 
-  // Phones take the GPU away under memory pressure or in the background: start again, twice at most.
-  const lost = useCallback(() => {
-    setLimit(0);
-    setLosses((n) => n + 1);
-  }, []);
   useEffect(() => {
-    if (losses > 2) onFail();
-  }, [losses, onFail]);
-
-  // Mount when the visitor gets close; free the GPU on small devices once they leave.
-  useEffect(() => {
-    const el = section.current;
-    if (!el) return;
-    const far = new IntersectionObserver(([e]) => setNear((n) => e.isIntersecting || (n && tier === "high")), { rootMargin: "250% 0px" });
-    const view = new IntersectionObserver(([e]) => setInView(e.isIntersecting));
-    far.observe(el);
-    view.observe(el);
-    return () => {
-      far.disconnect();
-      view.disconnect();
-    };
-  }, [tier]);
-
-  useEffect(() => {
-    const onRoom = (e: Event) => {
-      const limit = (e as CustomEvent<number>).detail;
-      if (limit < 0) onFail();
-      else setLimit(limit);
-    };
     const onCairn = (e: Event) => {
       const inside = (e as CustomEvent<boolean>).detail;
       setAtCairn(inside);
@@ -198,15 +145,13 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
       builtState.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       builtState.pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
-    window.addEventListener(BUILT_ROOM_EVENT, onRoom);
     window.addEventListener("built:cairn", onCairn);
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => {
-      window.removeEventListener(BUILT_ROOM_EVENT, onRoom);
       window.removeEventListener("built:cairn", onCairn);
       window.removeEventListener("pointermove", onMove);
     };
-  }, [onFail]);
+  }, []);
 
   const close = useCallback((refocus = true) => {
     setOpen(-1);
@@ -254,7 +199,7 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
   useGSAP(
     () => {
       const q = gsap.utils.selector(section);
-      gsap
+      const st = gsap
         .timeline({
           defaults: { ease: "none" },
           scrollTrigger: {
@@ -267,7 +212,8 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
           },
         })
         .to(q("[data-built=title]"), { yPercent: calm ? 0 : -18, autoAlpha: 0, duration: 0.07 }, 0.075)
-        .set({}, {}, 1);
+        .set({}, {}, 1).scrollTrigger!;
+      return route.axis("work", (w) => st.start + (st.end - st.start) * w);
     },
     { scope: section, dependencies: [calm] },
   );
@@ -276,22 +222,7 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
     <section ref={section} id="work" aria-labelledby="built-title" className="relative h-[900svh] bg-void md:h-[1050svh]">
       {/* lvh: when a phone's toolbar slides away the picture is already behind it. Text stays within svh, always visible. */}
       <div className="sticky top-0 h-lvh overflow-hidden bg-void">
-        {ready && booted && near && losses < 3 && (
-          <Fallback key={losses} onFail={onFail}>
-            <div className="absolute inset-0">
-              <BuiltCanvas tier={tier} active={inView} onLost={lost} />
-            </div>
-          </Fallback>
-        )}
-
-        {/* Until the first room has arrived there is a photograph of it, not a black page. */}
-        {near && (
-          <div aria-hidden data-show={limit === 0} className="built-fade pointer-events-none absolute inset-0">
-            <div className="size-full opacity-55">
-              <Still room={ROOMS[0]} alt="" eager />
-            </div>
-          </div>
-        )}
+        <Place name="work" tier={tier} section={section} onFail={onFail} onSlow={onSlow} onWait={setWaiting} />
 
         <div className="pointer-events-none absolute inset-x-0 top-0 h-svh">
         <div data-built="title" className="pointer-events-auto absolute bottom-0 left-0 p-(--grid-gutter)">
@@ -334,7 +265,7 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
         <Transmission index={open} mode={calm ? "calm" : "cinematic"} onClose={back} onGo={choose} />
 
         <p role="status" className="absolute right-(--grid-gutter) bottom-[calc(var(--grid-gutter)+3rem)] font-sans text-base text-bone/60">
-          {near && inView && limit < 1 ? "Lighting the rooms" : ""}
+          {waiting ? "Lighting the rooms" : ""}
         </p>
         </div>
       </div>

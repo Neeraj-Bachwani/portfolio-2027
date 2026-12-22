@@ -15,6 +15,6 @@ export const CONTACT = {
   github: "https://github.com/Neeraj-Bachwani" as string | null,
   linkedin: "https://www.linkedin.com/in/neeraj-bachwani-320b7229b/" as string | null,
   /** A PDF in /public, e.g. "/Neeraj_Bachwani_Resume.pdf". */
-  resume: null as string | null,
+  resume: "/Neeraj_Bachwani_Resume.pdf" as string | null,
   availability: "open to opportunities & collaborations" as string | null,
 };

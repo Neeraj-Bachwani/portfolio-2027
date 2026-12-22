@@ -1,0 +1,425 @@
+/*
+ * DeadAir. Stands alone: it is used where globals.css isn't (global-not-found,
+ * global-error), so it repeats the few tokens it needs (styles/tokens.css).
+ */
+.dead-air {
+  --void: #050505;
+  --bone: #e8e6e1;
+  --fog: #a3a3a3;
+  --signal: #ff1f2d;
+  --edge: clamp(1.25rem, 4vw, 4rem);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: 100svh;
+  overflow: hidden;
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.dead-air *,
+.dead-air *::before,
+.dead-air *::after {
+  box-sizing: border-box;
+}
+
+/* ---- the picture: a square, the set in the middle of it ---- */
+.da-scene {
+  --side: max(150vw, 74svh);
+  position: absolute;
+  z-index: -1;
+  top: calc(33svh - var(--side) * 0.49);
+  left: calc(50% - var(--side) * 0.5);
+  width: var(--side);
+  aspect-ratio: 1;
+  -webkit-mask: radial-gradient(closest-side, #000 62%, transparent 98%);
+  mask: radial-gradient(closest-side, #000 62%, transparent 98%);
+}
+.da-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the glass, as it lies in the picture */
+.da-tube {
+  position: absolute;
+  left: 31.9%;
+  top: 33.8%;
+  width: 37.2%;
+  height: 28.5%;
+  overflow: hidden;
+  border-radius: 9% / 11%;
+}
+.da-tube > * {
+  position: absolute;
+  inset: 0;
+}
+.da-slice {
+  position: absolute;
+  left: -85.75%;
+  top: -118.6%;
+  width: 268.8%;
+  height: 350.9%;
+  max-width: none;
+}
+.da-tear {
+  opacity: 0;
+  animation: da-tear 11s steps(1) infinite;
+}
+.da-roll {
+  background: linear-gradient(transparent, rgb(255 255 255 / 0.09) 45%, rgb(255 90 90 / 0.05) 60%, transparent);
+  height: 34%;
+  transform: translateY(-110%);
+  animation: da-roll 8.5s linear infinite;
+}
+.da-dim {
+  background: #000;
+  opacity: 0;
+  animation: da-dim 13s ease-in-out infinite;
+}
+.da-tune {
+  background: #fff;
+  opacity: 0;
+}
+.da-led {
+  position: absolute;
+  left: 53.75%;
+  top: 66.5%;
+  width: 1.3%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #6b0a10 0 30%, #0b0304 60%);
+}
+.da-led::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ff5a50 0 18%, #c81019 36%, transparent 66%);
+  box-shadow: 0 0 1.2vmin rgb(255 31 45 / 0.7);
+  animation: da-blink 2.6s ease-in-out infinite;
+}
+
+/* ---- the words ---- */
+.da-words {
+  width: 100%;
+  padding: 0 var(--edge) max(var(--edge), env(safe-area-inset-bottom));
+}
+.dead-air::after {
+  /* the floor runs out where the words stand (phones) */
+  content: "";
+  position: absolute;
+  inset: 52svh 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, rgb(5 5 5 / 0.82) 30%, var(--void) 75%);
+}
+.da-code {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin: 0 0 1rem;
+  color: var(--bone);
+  font: 800 0.8125rem/1.5 var(--font-doto), ui-monospace, monospace;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: 0.07em;
+}
+.da-code i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0.7rem rgb(255 31 45 / 0.8);
+  animation: da-blink 2.6s ease-in-out infinite;
+}
+.dead-air h1 {
+  margin: 0;
+  font: 900 clamp(3.6rem, 21vw, 7.5rem)/0.84 var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.dead-air h1:has(.long) {
+  font-size: clamp(2.5rem, 14.6vw, 6.5rem);
+}
+.da-line {
+  max-width: 24em;
+  margin: 1.1rem 0 0;
+  color: #c9c7c2;
+  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.3rem);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.da-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  margin-top: 1.75rem;
+}
+
+/* The way back: the tuning scale of a radio. The needle finds the station when it is pointed at. */
+.da-dial {
+  position: relative;
+  display: inline-block;
+  min-width: min(100%, 21rem);
+  padding: 1rem 1.25rem 1.9rem;
+  border: 1px solid rgb(232 230 225 / 0.34);
+  background: rgb(5 5 5 / 0.72);
+  color: var(--bone);
+  font: 800 1.375rem/1 var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 0.3s,
+    background-color 0.3s;
+}
+.da-dial::before {
+  content: "";
+  position: absolute;
+  inset: auto 1.25rem 0.75rem;
+  height: 0.5rem;
+  background:
+    repeating-linear-gradient(90deg, rgb(232 230 225 / 0.75) 0 1px, transparent 1px 20%) 0 100% / calc(100% - 1px) 100%,
+    repeating-linear-gradient(90deg, rgb(232 230 225 / 0.32) 0 1px, transparent 1px 4%) 0 100% / calc(100% - 1px) 50% no-repeat;
+}
+.da-dial::after {
+  content: "";
+  position: absolute;
+  bottom: 0.55rem;
+  left: 1.25rem;
+  width: 2px;
+  height: 1.05rem;
+  background: var(--signal);
+  box-shadow: 0 0 0.6rem rgb(255 31 45 / 0.9);
+  translate: 1.6rem 0;
+  transition: left 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.da-dial:hover,
+.da-dial:focus-visible,
+[data-tuning] .da-dial {
+  border-color: var(--signal);
+  background: rgb(30 5 7 / 0.8);
+}
+.da-dial:hover::after,
+.da-dial:focus-visible::after,
+[data-tuning] .da-dial::after {
+  left: calc(80% - 1.6rem);
+}
+.da-link {
+  padding: 0.75rem 0;
+  border: 0;
+  background: none;
+  color: #c9c7c2;
+  font: inherit;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-decoration-color: var(--signal);
+  text-underline-offset: 0.35em;
+  cursor: pointer;
+}
+.da-link:hover {
+  color: #fff;
+}
+.da-dial:focus-visible,
+.da-link:focus-visible,
+.da-sound:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 4px;
+}
+.da-sound {
+  position: absolute;
+  top: calc(var(--edge) * 0.5);
+  right: calc(var(--edge) - 0.75rem);
+  padding: 0.75rem;
+  border: 0;
+  background: none;
+  color: var(--bone);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.da-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.055;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* Small phones: a smaller set, further up, and the headline on one line. */
+@media (max-height: 42rem) and (max-aspect-ratio: 1/1) {
+  .da-scene {
+    --side: min(118vw, 66svh);
+    top: calc(1.25rem - var(--side) * 0.3);
+  }
+  .dead-air h1,
+  .dead-air h1:has(.long) {
+    font-size: clamp(2.25rem, 14.6vw, 6rem);
+  }
+  .da-dial {
+    padding-top: 0.8rem;
+    font-size: 1.25rem;
+  }
+  .da-ways {
+    gap: 0.25rem 2rem;
+    margin-top: 1.25rem;
+  }
+}
+
+/* Wide: the set to the right, the words beside it, on the same floor. */
+@media (min-width: 48rem) and (min-aspect-ratio: 1/1) {
+  .da-scene {
+    --side: min(112svh, 78vw);
+    top: calc(50svh - var(--side) * 0.52);
+    left: auto;
+    right: calc((100vw - var(--side)) * 0.04 - var(--side) * 0.12);
+  }
+  .dead-air::after {
+    inset: 0 40% 0 0;
+    background: linear-gradient(90deg, var(--void) 35%, transparent);
+  }
+  .da-words {
+    max-width: 60vw;
+  }
+  .dead-air h1 {
+    max-width: 5.2em;
+    font-size: clamp(5rem, min(12vw, 23svh), 13rem);
+  }
+  .dead-air h1:has(.long) {
+    max-width: none;
+    font-size: clamp(4rem, min(8.4vw, 17svh), 9rem);
+  }
+}
+@media (max-height: 30rem) and (min-aspect-ratio: 1/1) {
+  .da-words {
+    padding-block: 1rem;
+  }
+  .dead-air h1 {
+    font-size: 4.5rem;
+  }
+  .da-line {
+    margin-top: 0.6rem;
+  }
+  .da-ways {
+    margin-top: 1rem;
+  }
+  .da-code {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* ---- going home: the picture collapses to a line, then the station comes in ---- */
+[data-tuning] .da-tune {
+  animation: da-tune 0.52s cubic-bezier(0.6, 0, 0.3, 1) forwards;
+}
+[data-tuning] .da-shot {
+  animation: da-gone 0.52s ease-in forwards;
+}
+
+@keyframes da-tear {
+  0%,
+  46.4%,
+  48.2%,
+  83.6%,
+  85%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+  46.5% {
+    opacity: 1;
+    clip-path: inset(22% 0 61% 0);
+    transform: translateX(7%);
+  }
+  47.1% {
+    opacity: 1;
+    clip-path: inset(54% 0 30% 0);
+    transform: translateX(-5%);
+  }
+  47.7% {
+    opacity: 1;
+    clip-path: inset(55% 0 38% 0);
+    transform: translateX(3%);
+  }
+  83.7% {
+    opacity: 1;
+    clip-path: inset(38% 0 55% 0);
+    transform: translateX(-9%);
+  }
+  84.4% {
+    opacity: 1;
+    clip-path: inset(70% 0 18% 0);
+    transform: translateX(4%);
+  }
+}
+@keyframes da-roll {
+  to {
+    transform: translateY(330%);
+  }
+}
+@keyframes da-dim {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.2;
+  }
+  55% {
+    opacity: 0.06;
+  }
+  80% {
+    opacity: 0.26;
+  }
+}
+@keyframes da-blink {
+  0%,
+  45%,
+  100% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.22;
+  }
+}
+@keyframes da-tune {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  35% {
+    opacity: 0.5;
+    transform: scaleY(0.5);
+  }
+  60% {
+    opacity: 0.9;
+    transform: scaleY(0.012);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.02, 0.012);
+  }
+}
+@keyframes da-gone {
+  to {
+    filter: brightness(0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dead-air *,
+  .dead-air *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Nothing to listen to here: the site's invitation to turn on the sound would only stand in the way. */
+html:has(.dead-air) .invite {
+  display: none;
+}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Ctl } from "@/components/ui/Ctl";
-import { audio, useSound } from "@/lib/audio/engine";
+import { useSoundControl } from "@/components/ui/SoundToggle";
 import { Dial } from "./Dial";
 
 export type Phase = "far" | "walk" | "ring" | "tip" | "fall" | "shop" | "past";
@@ -54,7 +54,7 @@ export function Call({ ringing, done, ready, onHold, onAnswer }: CallProps) {
   const [down, setDown] = useState(false);
   const [early, setEarly] = useState(false);
   const since = useRef(0);
-  const sound = useSound();
+  const { say, control } = useSoundControl();
 
   const hold = useCallback(
     (on: boolean) => {
@@ -129,8 +129,8 @@ export function Call({ ringing, done, ready, onHold, onAnswer }: CallProps) {
         <Ctl glyph="answer" onClick={onAnswer}>
           answer directly
         </Ctl>
-        <Ctl glyph="sound" data-lit={sound} aria-pressed={sound} aria-label="Sound" onClick={() => audio.set(!sound)}>
-          {sound ? "sound on" : "sound off"}
+        <Ctl glyph="sound" {...control}>
+          {say.toLowerCase()}
         </Ctl>
       </div>
     </div>

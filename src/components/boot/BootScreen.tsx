@@ -9,8 +9,9 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
  * until the hero has actually rendered (see lib/boot), then hands over.
  *
  * - Progress is the real state of real work; nothing here runs on a timer
- *   except the escape hatches (a skip after 12 s, an automatic hand-over
- *   after 30 s), so no visitor is ever trapped.
+ *   except the escape hatches (a way in after 5 s, an automatic hand-over
+ *   after 25 s, both onto a still of the sculpture that comes alive when the
+ *   real one is ready), so no visitor is ever trapped.
  * - The text only fades in after 300 ms: a warm, fast load is a moment of
  *   black and then the sculpture, never a flash of boot copy.
  * - Rendered once per page load (the site layout persists across client
@@ -22,8 +23,8 @@ const LABEL: Record<BootTask, string> = {
   model: "Specimen_00",
   scene: "Shaders + first frame",
 };
-const SKIP_AFTER = 12_000;
-const GIVE_UP_AFTER = 30_000;
+const SLOW_AFTER = 5_000;
+const GIVE_UP_AFTER = 25_000;
 
 const serverSnap = () => boot.get();
 
@@ -32,15 +33,18 @@ export function BootScreen() {
   const reducedMotion = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
   const [gone, setGone] = useState(() => boot.isDone());
-  const [skippable, setSkippable] = useState(false);
 
   // Fonts are the one task the screen owns. Pages without a hero still boot.
   useEffect(() => {
+    clearTimeout((window as Window & { __stuck?: number }).__stuck); // from here on this code sees to it
     document.fonts.ready.then(() => boot.ok("fonts"));
     const plan = window.setTimeout(() => boot.plan(["fonts"]), 1500);
-    const skip = window.setTimeout(() => setSkippable(true), SKIP_AFTER);
-    const giveUp = window.setTimeout(() => setLeaving(true), GIVE_UP_AFTER);
-    return () => [plan, skip, giveUp].forEach(clearTimeout);
+    // Counted from the start of the visit: this code may itself have been a while on its way.
+    const slow = window.setTimeout(boot.slow, Math.max(0, SLOW_AFTER - performance.now()));
+    // (Came after all, but the visitor has already been let in: don't close the page again.)
+    const late = "unbooted" in document.documentElement.dataset;
+    const giveUp = window.setTimeout(() => setLeaving(true), late ? 0 : GIVE_UP_AFTER);
+    return () => [plan, slow, giveUp].forEach(clearTimeout);
   }, []);
 
   // Complete: let 100% paint for one frame, then leave.
@@ -112,13 +116,21 @@ export function BootScreen() {
             />
           </div>
 
-          <div className="annotation mt-3 flex min-h-5 justify-between gap-6 text-ash">
-            <span>{tierLine(snap)}</span>
-            {skippable && !leaving && (
+          <div className="annotation mt-3 flex min-h-5 flex-wrap justify-between gap-x-6 gap-y-3 text-ash">
+            {snap.plan ? (
+              <span className={snap.slow ? "text-fog" : undefined}>{tierLine(snap)}</span>
+            ) : (
+              // Until the page's code is here only the stylesheet can tell the time.
+              <span className="grid *:[grid-area:1/1]">
+                <span className="boot-probe">Probing device</span>
+                <span className="boot-probe-slow text-fog">{SLOW_LINE}</span>
+              </span>
+            )}
+            {snap.slow && !leaving && (
               <button
                 type="button"
                 onClick={() => setLeaving(true)}
-                className="pointer-events-auto text-bone underline decoration-signal underline-offset-4 hover:text-signal focus-visible:outline-1 focus-visible:outline-signal"
+                className="pointer-events-auto text-bone uppercase underline decoration-signal underline-offset-4 hover:text-signal focus-visible:outline-1 focus-visible:outline-signal"
               >
                 Continue without waiting
               </button>
@@ -144,10 +156,12 @@ function TaskLine({ task, state }: { task: BootTask; state: BootSnapshot["tasks"
   );
 }
 
+const SLOW_LINE = "Slow connection, still receiving";
+
 /** Real, useful metadata: what this device will render. */
 function tierLine(snap: BootSnapshot) {
-  if (!snap.plan) return "Probing device";
-  if (!snap.plan.includes("model")) return "Static specimen (no WebGL)";
+  if (snap.slow && !snap.complete) return SLOW_LINE;
+  if (!snap.plan?.includes("model")) return "Static specimen (no WebGL)";
   return "Real-time specimen (WebGL)";
 }
 

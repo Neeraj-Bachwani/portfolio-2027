@@ -1,11 +1,13 @@
 /**
  * Converts the raw bust scan (binary STL, ~1M tris) into a web-ready GLB.
  *
- *   node scripts/prepare-bust.mjs "<path to Bearded Man.stl>" [targetTris]
+ *   node scripts/prepare-bust.mjs "<path to Bearded Man.stl>" [targetTris] [name]
+ *   … 140000 bust       what a desktop gets
+ *   … 60000 bust-lo     what a phone gets
  *
  * Steps: parse STL -> orient upright, face +Z -> centre + normalise height -> weld ->
  * simplify (meshoptimizer) -> smooth normals -> quantise + meshopt compress.
- * Output: public/models/bust.glb
+ * Output: public/models/<name>.glb
  *
  * Source: "Portrait of a Man", marble, ca. 150 BC. Scan by Three D Scans
  * (threedscans.com), free to use without copyright restrictions.
@@ -18,10 +20,10 @@ import { weld, simplify, quantize, meshopt, dedup, prune } from "@gltf-transform
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import * as THREE from "three";
 
-const [, , input, targetArg] = process.argv;
-if (!input) throw new Error("Usage: node scripts/prepare-bust.mjs <file.stl> [targetTris]");
+const [, , input, targetArg, name = "bust"] = process.argv;
+if (!input) throw new Error("Usage: node scripts/prepare-bust.mjs <file.stl> [targetTris] [name]");
 const TARGET_TRIS = Number(targetArg ?? 140_000);
-const OUT = path.resolve("public/models/bust.glb");
+const OUT = path.resolve(`public/models/${name}.glb`);
 
 // ---- 1. Parse binary STL ----
 const buf = fs.readFileSync(input);

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { PROJECTS, type Project } from "@/content/projects";
-import type { Tier } from "../assets";
+import { depot } from "@/lib/depot";
+import type { Tier } from "@/lib/device";
+import { dry, linked } from "../../compile";
 import { TELEVISIONS } from "../televisions";
 import { Plate, type Channel } from "./channel";
 import { HEAD, TAIL } from "./glsl";
@@ -17,6 +19,9 @@ void main(){
   vec3 c = texture2D(uI, uv).rgb * mix(1., 1. - .8 * smoothstep(.55, .95, vUv.y), uName);
   gl_FragColor = vec4(mix(c, vec3(.72, .78, .84), texture2D(uT, vUv).r * uName), 1.);
 }`;
+
+/** One small piece of preparation, when it is the cairn's turn (lib/depot). */
+const piece = <T>(work: () => T) => depot.make(["C"], work);
 
 type Air = { cell: THREE.Mesh; mat: THREE.ShaderMaterial; channel?: Channel; video?: HTMLVideoElement; offset: number; shown: number };
 
@@ -45,24 +50,23 @@ export class Broadcast {
     this.trash.push(this.sheet, this.quad);
   }
 
-  /** Resolves when every television has something to show. */
+  /** Resolves when every television has something to show. Called again, it only sees to those that don't. */
   async load() {
     await Plate.fonts();
-    await Promise.all(PROJECTS.map((p, i) => this.tune(p, i)));
-    if (this.dead) return;
-    // compiled for the sheet, not for the screen: otherwise every programme is built twice
-    const target = this.gl.getRenderTarget();
-    this.gl.setRenderTarget(this.sheet);
-    const built = this.gl.compileAsync(this.scene, this.camera);
-    this.gl.setRenderTarget(target);
-    await built;
-    if (!this.dead) this.draw(() => true);
+    await Promise.all(PROJECTS.map((p, i) => this.air[i] ?? this.tune(p, i)));
+    const each = (work: (draw: () => void) => void) => Promise.all(this.air.map((a) => a && piece(() => this.dead || work(() => this.draw((x) => x === a)))));
+    await each((draw) => dry(this.gl, draw));
+    await linked(this.gl);
+    await each((draw) => draw());
   }
 
   private async tune(p: Project, i: number) {
     const { motion, still } = p.screen;
     try {
-      if (motion?.kind === "program") return this.program(p, i, (await motion.load()).default);
+      if (motion?.kind === "program") {
+        const { default: channel } = await depot.fetch(["C"], motion.load);
+        return await piece(() => this.program(p, i, channel));
+      }
       if (motion?.kind === "video") return await this.video(p, i, motion.src);
     } catch (err) {
       console.warn(`[built] ${p.id}: showing the still`, err);
@@ -76,6 +80,7 @@ export class Broadcast {
   }
 
   private program(p: Project, i: number, channel: Channel) {
+    if (this.dead) return;
     const plate = new Plate(this.w);
     channel.letter(plate, p.name);
     this.add(i, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: HEAD + channel.art + TAIL, uniforms: { uP: { value: channel.hold }, uF: { value: 0 }, uPx: { value: 3 / (this.w * 0.75) }, uT: { value: this.ink(plate) }, uGrain: { value: channel.grain }, uNil: { value: 0 } } }), { channel });
@@ -110,7 +115,7 @@ export class Broadcast {
   }
 
   private add(i: number, mat: THREE.ShaderMaterial, rest: Pick<Air, "channel" | "video">) {
-    if (this.dead) return mat.dispose();
+    if (this.dead || this.air[i]) return mat.dispose();
     const { tube } = TELEVISIONS[i];
     Object.assign(mat.uniforms, { uCell: { value: new THREE.Vector2(tube % COLS, Math.floor(tube / COLS)) } });
     Object.assign(mat, { depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });

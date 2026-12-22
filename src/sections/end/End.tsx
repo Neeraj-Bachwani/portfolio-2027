@@ -1,17 +1,17 @@
 "use client";
 
-import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { EndCanvas } from "@/components/canvas/SceneLoader";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Place } from "@/components/scene/Place";
 import { useHeroCapabilities } from "@/hooks/useHeroCapabilities";
-import { onBootDone } from "@/lib/boot";
 import { audio, type Seat } from "@/lib/audio/engine";
 import { approach, otherEnd } from "@/lib/audio/otherEnd";
 import { builtState } from "@/lib/builtState";
-import { endState, END_EVENT, END_SLOW_EVENT, rideAt, rideFrom, RIDE_SECONDS, STOP } from "@/lib/endState";
+import { endState, END_EVENT, rideAt, rideFrom, RIDE_SECONDS, STOP } from "@/lib/endState";
 import { setExperience, useExperience, type Experience } from "@/lib/experience";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { jump } from "@/lib/jump";
 import { ring, setRinging, striking } from "@/lib/ring";
+import { route } from "@/lib/route";
 import { ExperienceSetting } from "@/sections/built/ExperienceSetting";
 import { Still } from "@/sections/built/Still";
 import { Contact } from "./Contact";
@@ -19,20 +19,6 @@ import { Credits } from "./Credits";
 import { OrderSlip } from "./OrderSlip";
 import { Call, Ident, Invitation, Opening, Runway, type Phase } from "./Runway";
 import { STILLS } from "./stills";
-
-/** If the GPU context or the runtime fails, the photographs take over. */
-class Fallback extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch() {
-    this.props.onFail();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 const PLACES = [
   { id: "end-room", name: "The call" },
@@ -69,23 +55,19 @@ export function End() {
   const [failed, setFailed] = useState(false);
   const [slow, setSlow] = useState(false);
   const fail = useCallback(() => setFailed(true), []);
+  const struggle = useCallback(() => setSlow(true), []);
   const blocked = caps.webgl === false || failed;
   const mode: Experience = blocked ? "static" : value;
   const live = mode !== "static";
   const calm = mode === "calm";
 
   const section = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  const [inView, setInView] = useState(false);
-  const [booted, setBooted] = useState(false);
   const [limit, setLimit] = useState(0);
-  const [losses, setLosses] = useState(0);
   const [phase, setPhase] = useState<Phase>("far");
   const [missed, setMissed] = useState(false);
   const [reading, setReading] = useState(false);
   const [entered, setEntered] = useState(false);
   const seat = useRef<Seat | null>(null);
-  const nearby = useRef(false);
   const here = useRef(false);
   const held = useRef(false);
   const ride = useRef(-1);
@@ -94,60 +76,23 @@ export function End() {
   const quiet = useRef(0);
   const curve = useRef<[number, number][]>([]);
 
-  useEffect(() => onBootDone(() => setBooted(true)), []);
   useEffect(() => {
     endState.calm = calm || !live; // nothing flies past: nothing is heard flying past
   }, [calm, live]);
   useEffect(() => {
-    const on = () => setSlow(true);
-    const onLoad = (e: Event) => {
-      const l = (e as CustomEvent<number>).detail;
-      if (l < 0) fail();
-      else setLimit(l);
-    };
-    window.addEventListener(END_SLOW_EVENT, on);
-    window.addEventListener(END_EVENT, onLoad);
-    return () => {
-      window.removeEventListener(END_SLOW_EVENT, on);
-      window.removeEventListener(END_EVENT, onLoad);
-    };
-  }, [fail]);
-  const lost = useCallback(() => {
-    setLimit(0);
-    setLosses((n) => n + 1);
-  }, []);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- give up after the third lost context
-    if (losses > 2) fail();
-  }, [losses, fail]);
-
-  useEffect(() => {
-    const el = section.current!;
-    const far = new IntersectionObserver(
-      ([e]) => {
-        nearby.current = e.isIntersecting;
-        setNear((n) => e.isIntersecting || (n && caps.quality === "high"));
-      },
-      { rootMargin: "200% 0px" },
-    );
-    const view = new IntersectionObserver(([e]) => {
-      here.current = e.isIntersecting;
-      setInView(e.isIntersecting);
-    });
-    far.observe(el);
-    view.observe(el);
+    const onLoad = (e: Event) => setLimit((e as CustomEvent<number>).detail);
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       endState.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       endState.pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
+    window.addEventListener(END_EVENT, onLoad);
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => {
-      far.disconnect();
-      view.disconnect();
+      window.removeEventListener(END_EVENT, onLoad);
       window.removeEventListener("pointermove", onMove);
     };
-  }, [caps.quality]);
+  }, []);
 
   // ---- scroll position ↔ place in the act ----
   const measure = useCallback(() => {
@@ -199,7 +144,9 @@ export function End() {
     ro.observe(section.current!);
     refresh();
     if (process.env.NODE_ENV === "development") Object.assign(window, { __endTo: (w: number) => jump(toScroll(w)) });
+    const off = live ? route.axis("end", toScroll) : null;
     return () => {
+      off?.();
       st.kill();
       ro.disconnect();
     };
@@ -245,6 +192,7 @@ export function End() {
       const vh = window.innerHeight;
       const el = root.getBoundingClientRect();
       const above = el.top > 0;
+      here.current = el.top < vh && el.bottom > 0;
       endState.left = el.top > vh * 0.6 || el.bottom < 0;
       if (!live) endState.shown = above ? 0 : stillAt(-el.top / vh, endState.w);
       const w = above ? 0 : endState.shown;
@@ -265,7 +213,7 @@ export function End() {
       }
       const inGate = Math.min(1, Math.max(0, 1 - el.top / (vh * 1.36)));
       approach.value = above ? inGate * (live ? 0.3 : 0.8) : live ? 0.3 + 0.7 * Math.min(1, w / STOP.ring) : 1;
-      seat.current?.tick(dt, here.current || ring.on, nearby.current);
+      seat.current?.tick(dt, here.current || ring.on, el.top < vh * 3 && el.bottom > -vh * 2);
 
       if (live) {
         // from the shrine's own white light onwards, until the wall has gone by
@@ -394,13 +342,7 @@ export function End() {
         <>
           {/* lvh: when a phone's toolbar slides away the picture is already behind it. */}
           <div className="end-stage sticky top-0 h-lvh overflow-hidden">
-            {caps.webgl !== null && booted && near && losses < 3 && (
-              <Fallback key={losses} onFail={fail}>
-                <div className="absolute inset-0">
-                  <EndCanvas tier={caps.quality} active={inView} onLost={lost} />
-                </div>
-              </Fallback>
-            )}
+            <Place name="end" tier={caps.webgl === null ? null : caps.quality} section={section} onFail={fail} onSlow={struggle} />
             <div aria-hidden data-at={phase} className="end-shade absolute inset-0" />
             <Runway phase={phase} entered={entered} ready={limit > 1} missed={missed} onHold={onHold} onAnswer={answer} onSkip={() => go("contact")} />
           </div>

@@ -113,7 +113,7 @@ export const otherEnd: Score = {
           if (c !== cycle) {
             cycle = c;
             // turned on in the middle of a ring: come in where the bell is
-            if (p < RING.on + 1) stage.play(c % 2 ? "ringB" : "ringA", bellTone, { offset: p, slot: "bell" });
+            if (p < RING.on + 1) stage.play(c % 2 ? "ringB" : "ringA", bellTone, { offset: p, slot: "bell", late: true });
           }
         }
 
