@@ -39,7 +39,7 @@ export function Rooms({ here, unread }: { here: "unbuilt" | "inquiries"; unread:
       </Link>
       <Link href="/archive/inquiries" className={cls(here === "inquiries")} aria-current={here === "inquiries" ? "page" : undefined}>
         Incoming transmissions
-        {unread > 0 && <span className="bg-signal px-1.5 text-void">{unread} unread</span>}
+        {unread > 0 && <span className="shrink-0 whitespace-nowrap bg-signal px-1.5 text-void">{unread} unread</span>}
       </Link>
     </nav>
   );

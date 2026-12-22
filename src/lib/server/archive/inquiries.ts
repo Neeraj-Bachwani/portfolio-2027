@@ -1,10 +1,10 @@
 import "server-only";
-import { KINDS, STATUSES, type Kind } from "@/lib/inquiry";
-import { PAGE_SIZE } from "./entries";
+import { KINDS, STATES, stateOf, type Kind, type State } from "@/lib/inquiry";
+import { likeLiteral, PAGE_SIZE, searchText } from "./entries";
 import type { Archivist } from "./session";
 
-export type Status = (typeof STATUSES)[number];
-export type InquiryFilters = { kind: Kind | "all"; status: Status | "all"; unread: boolean; archived: boolean; page: number };
+/** `state: "all"` is the inbox: everything that isn't archived. */
+export type InquiryFilters = { q: string; kind: Kind | "all"; state: State | "all"; unread: boolean; page: number };
 export type Inquiry = {
   id: string;
   no: number;
@@ -17,9 +17,10 @@ export type Inquiry = {
   message: string;
   links: string | null;
   read: boolean;
-  archived: boolean;
-  status: Status;
+  state: State;
   note: string;
+  /** Whether the email alert for it was accepted for delivery. */
+  alerted: boolean;
 };
 export type InquiryStats = { total: number; unread: number; open: number; replied: number; archived: number };
 
@@ -29,10 +30,10 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export function parseInquiryFilters(sp: Raw): InquiryFilters {
   const page = Number.parseInt(one(sp.page), 10);
   return {
+    q: searchText(one(sp.q)),
     kind: KINDS.find((k) => k.id === one(sp.type))?.id ?? "all",
-    status: STATUSES.find((s) => s === one(sp.status)) ?? "all",
+    state: STATES.find((s) => s.id === one(sp.status))?.id ?? "all",
     unread: one(sp.unread) === "1",
-    archived: one(sp.archived) === "1",
     page: page > 0 && page < 10_000 ? page : 1,
   };
 }
@@ -40,10 +41,10 @@ export function parseInquiryFilters(sp: Raw): InquiryFilters {
 export function inquiryHref(f: InquiryFilters, patch: Partial<InquiryFilters> = {}) {
   const n = { ...f, page: 1, ...patch };
   const p = new URLSearchParams();
+  if (n.q) p.set("q", n.q);
   if (n.kind !== "all") p.set("type", n.kind);
-  if (n.status !== "all") p.set("status", n.status);
+  if (n.state !== "all") p.set("status", n.state);
   if (n.unread) p.set("unread", "1");
-  if (n.archived) p.set("archived", "1");
   if (n.page > 1) p.set("page", String(n.page));
   const s = p.toString();
   return `/archive/inquiries${s ? `?${s}` : ""}`;
@@ -60,14 +61,16 @@ export async function loadInquiries({ db }: Archivist, f: InquiryFilters): Promi
   const from = (f.page - 1) * PAGE_SIZE;
   let query = db
     .from("inquiries")
-    .select("id, number, created_at, kind, name, email, company, role, project_type, message, budget, timeline, links, is_read, is_archived, status, note", { count: "exact" })
-    .eq("is_archived", f.archived)
+    .select("id, number, created_at, kind, name, email, company, role, project_type, message, budget, timeline, links, is_read, is_archived, status, note, notified_at", { count: "exact" })
+    .eq("is_archived", f.state === "archived")
     .order("created_at", { ascending: false })
     .order("number", { ascending: false })
     .range(from, from + PAGE_SIZE - 1);
   if (f.kind !== "all") query = query.eq("kind", f.kind);
-  if (f.status !== "all") query = query.eq("status", f.status);
+  if (f.state === "new" || f.state === "read") query = query.eq("status", "new").eq("is_read", f.state === "read");
+  else if (f.state !== "all" && f.state !== "archived") query = query.eq("status", f.state);
   if (f.unread) query = query.eq("is_read", false);
+  if (f.q) query = query.ilike("haystack", `%${likeLiteral(f.q)}%`);
 
   const { data, error, count } = await query;
   if (error && error.code !== "PGRST103") throw new Error("inquiry query failed");
@@ -90,9 +93,9 @@ export async function loadInquiries({ db }: Archivist, f: InquiryFilters): Promi
       message: r.message,
       links: r.links,
       read: r.is_read,
-      archived: r.is_archived,
-      status: r.status,
+      state: stateOf({ read: r.is_read, archived: r.is_archived, status: r.status }),
       note: r.note ?? "",
+      alerted: r.notified_at !== null,
     })),
   };
 }

@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { KINDS, STATUSES } from "@/lib/inquiry";
+import { KINDS, STATES } from "@/lib/inquiry";
+import { alertsOn } from "@/lib/server/notify";
 import { PAGE_SIZE } from "@/lib/server/archive/entries";
 import { inquiryHref, loadInquiries, loadInquiryStats, parseInquiryFilters, type InquiryFilters } from "@/lib/server/archive/inquiries";
 import { requireArchivist } from "@/lib/server/archive/session";
 import { ArchiveHead, Rooms } from "../Head";
 import { InquiryList } from "./InquiryList";
-import { STATUS_LABEL } from "./labels";
 
 export default function InquiriesPage({ searchParams }: PageProps<"/archive/inquiries">) {
   return (
@@ -39,12 +39,13 @@ async function Index({ searchParams }: { searchParams: PageProps<"/archive/inqui
     );
   const { inquiries, count } = await loadInquiries(who, f);
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
-  const base: InquiryFilters = { kind: "all", status: "all", unread: false, archived: false, page: 1 };
+  const base: InquiryFilters = { q: "", kind: "all", state: "all", unread: false, page: 1 };
+  const narrowed = f.q !== "" || f.kind !== "all" || f.state !== "all" || f.unread;
   const cells = [
     { label: "Inbox", v: stats.total, href: inquiryHref(base) },
     { label: "Unread", v: stats.unread, href: inquiryHref(base, { unread: true }), hot: stats.unread > 0 },
-    { label: "Replied", v: stats.replied, href: inquiryHref(base, { status: "replied" }) },
-    { label: "Archived", v: stats.archived, href: inquiryHref(base, { archived: true }) },
+    { label: "Replied", v: stats.replied, href: inquiryHref(base, { state: "replied" }) },
+    { label: "Archived", v: stats.archived, href: inquiryHref(base, { state: "archived" }) },
   ];
   const chip = (on: boolean) =>
     `annotation inline-flex h-9 items-center border px-3 transition-colors ${on ? "border-bone bg-bone text-void!" : "border-graphite text-fog! hover:border-ash hover:text-bone!"}`;
@@ -62,7 +63,28 @@ async function Index({ searchParams }: { searchParams: PageProps<"/archive/inqui
         ))}
       </section>
 
-      <section aria-label="Filters" className="grid gap-3 border-b border-graphite py-5">
+      <section aria-label="Search and filters" className="grid gap-3 border-b border-graphite py-5">
+        <form action="/archive/inquiries" method="get" role="search" className="flex items-stretch">
+          {f.kind !== "all" && <input type="hidden" name="type" value={f.kind} />}
+          {f.state !== "all" && <input type="hidden" name="status" value={f.state} />}
+          {f.unread && <input type="hidden" name="unread" value="1" />}
+          <label className="annotation flex items-center border border-r-0 border-graphite px-3 text-smoke" htmlFor="inquiry-q">
+            Query
+          </label>
+          <input
+            id="inquiry-q"
+            name="q"
+            type="search"
+            defaultValue={f.q}
+            key={f.q}
+            maxLength={100}
+            placeholder="Name, address, number or words"
+            className="h-10 min-w-0 flex-1 border border-graphite bg-ink px-3 font-sans text-sm text-bone outline-none placeholder:text-smoke focus:border-signal"
+          />
+          <button type="submit" className="annotation h-10 border border-l-0 border-graphite px-4 text-bone! hover:bg-carbon">
+            Run
+          </button>
+        </form>
         <div className="flex flex-wrap items-center gap-2">
           {[{ id: "all" as const, label: "All" }, ...KINDS].map((k) => (
             <Link key={k.id} href={inquiryHref(f, { kind: k.id })} className={chip(f.kind === k.id)} aria-current={f.kind === k.id ? "true" : undefined}>
@@ -71,24 +93,32 @@ async function Index({ searchParams }: { searchParams: PageProps<"/archive/inqui
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {(["all", ...STATUSES] as const).map((s) => (
-            <Link key={s} href={inquiryHref(f, { status: s })} className={chip(f.status === s)} aria-current={f.status === s ? "true" : undefined}>
-              {s === "all" ? "Any status" : STATUS_LABEL[s]}
+          {[{ id: "all" as const, label: "Inbox" }, ...STATES].map((s) => (
+            <Link key={s.id} href={inquiryHref(f, { state: s.id })} className={chip(f.state === s.id)} aria-current={f.state === s.id ? "true" : undefined}>
+              {s.label}
             </Link>
           ))}
           <Link href={inquiryHref(f, { unread: !f.unread })} className={chip(f.unread)}>
             Unread only
           </Link>
-          <Link href={inquiryHref(f, { archived: !f.archived })} className={chip(f.archived)}>
-            Archived
-          </Link>
         </div>
         <p className="annotation text-smoke">
           {pad(count)} {count === 1 ? "transmission" : "transmissions"}
+          {f.q && (
+            <>
+              {" "}
+              matching “<span className="text-bone">{f.q}</span>”
+            </>
+          )}
+          {narrowed && (
+            <Link href={inquiryHref(base)} className="ml-4 text-bone! underline decoration-ash underline-offset-4 hover:text-signal!">
+              Clear
+            </Link>
+          )}
         </p>
       </section>
 
-      <InquiryList key={inquiryHref(f, { page: f.page })} inquiries={inquiries} />
+      <InquiryList key={inquiryHref(f, { page: f.page })} inquiries={inquiries} shelf={f.state === "archived"} alerts={alertsOn()} searching={narrowed} />
 
       {(pages > 1 || f.page > 1) && (
         <nav aria-label="Pages" className="flex items-center justify-between gap-3 pt-6">

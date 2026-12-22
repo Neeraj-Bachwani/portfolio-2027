@@ -9,7 +9,10 @@ npm install
 npm run dev     # http://localhost:3000
 npm run build   # production build
 npm run lint
+npm run resume  # rebuild the résumé PDF from docs/resume/content.mjs
 ```
+
+Accounts, environment variables and email alerts: [docs/SETUP.md](docs/SETUP.md).
 
 ## Structure
 

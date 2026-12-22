@@ -17,7 +17,8 @@ const HOLES = Array.from({ length: 10 }, (_, i) => STOP + 45 + i * 30);
 const ticks = FINE.map((d) => line(d, 98, d % 30 ? 101.5 : 104.5)).join("");
 
 /**
- * A rotary dial reduced to lines, with the letter to press in the middle.
+ * A rotary dial reduced to lines, with what to do in the middle: the key to
+ * press, or, where the finger is the pointer and there is no such key, the word.
  * Everything follows one number, --hold (0 → 1), set on the section.
  */
 export function Dial({ down, done, ref, ...rest }: { down: boolean; done: boolean; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -43,8 +44,11 @@ export function Dial({ down, done, ref, ...rest }: { down: boolean; done: boolea
           <path d={ticks} className="dial-ticks" />
         </svg>
       </span>
-      <span aria-hidden className="dial-e">
+      <span aria-hidden className="dial-e by-key">
         E
+      </span>
+      <span aria-hidden className="dial-e dial-word by-touch">
+        HOLD
       </span>
     </button>
   );

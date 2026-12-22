@@ -83,8 +83,9 @@ export function SiteNav() {
             </li>
           ))}
           <li data-nav className="relative">
-            <SoundToggle className={mono} />
-            <SoundNote />
+            <SoundToggle className={mono}>
+              <SoundNote />
+            </SoundToggle>
           </li>
           <li data-nav aria-hidden className={`${mono} text-smoke`}>
             <span className="text-signal">[•]</span> 2027
@@ -95,8 +96,9 @@ export function SiteNav() {
       {/* Mobile: sound, toggle + full-screen index */}
       <div className="relative flex items-start gap-5 md:hidden">
       <div data-nav className="relative">
-        <SoundToggle label={false} />
-        <SoundNote />
+        <SoundToggle label={false}>
+          <SoundNote />
+        </SoundToggle>
       </div>
       <button
         type="button"

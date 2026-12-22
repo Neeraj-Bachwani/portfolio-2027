@@ -15,7 +15,25 @@ export const BUDGETS = ["Under $1,000", "$1,000–$3,000", "$3,000–$5,000", "$
 export const TIMELINES = ["As soon as possible", "Within a month", "Within 1–3 months", "Flexible", "Not sure yet"] as const;
 
 export const LIMITS = { name: 100, email: 254, role: 140, message: 4000 } as const;
-export const STATUSES = ["new", "in_progress", "replied", "closed"] as const;
+export const STATUSES = ["new", "in_progress", "replied", "completed"] as const;
+
+/**
+ * The one status THE_ARCHIVE shows. It is made of three stored facts (read,
+ * archived, status), so an archived slip still knows whether it was answered.
+ */
+export const STATES = [
+  { id: "new", label: "New" },
+  { id: "read", label: "Read" },
+  { id: "replied", label: "Replied" },
+  { id: "in_progress", label: "In progress" },
+  { id: "completed", label: "Completed" },
+  { id: "archived", label: "Archived" },
+] as const;
+export type State = (typeof STATES)[number]["id"];
+type Facts = { read: boolean; archived: boolean; status: (typeof STATUSES)[number] };
+export const stateOf = (f: Facts): State => (f.archived ? "archived" : f.status !== "new" ? f.status : f.read ? "read" : "new");
+export const factsOf = (s: State): Partial<Facts> =>
+  s === "archived" ? { archived: true, read: true } : s === "new" || s === "read" ? { archived: false, status: "new", read: s === "read" } : { archived: false, status: s, read: true };
 
 export type Field = "name" | "email" | "role" | "projectType" | "message" | "budget" | "timeline";
 export type Slip = { kind: Kind } & Record<Field, string>;

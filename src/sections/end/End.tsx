@@ -160,7 +160,7 @@ export function End() {
     const e = top(end);
     // The walk in, the fall, and only a breath in front of the shop before the page goes on.
     const legs = c - vh - a;
-    curve.current = [[a, 0], [a + legs * 0.32, STOP.call], [a + legs * 0.93, STOP.store], [c - vh, 1], [c, 2], [Math.max(c + 1, o - vh * 0.75), 2], [o + vh * 0.1, 3], [Math.max(o + vh * 0.1 + 1, e - vh * 0.6), 3], [e + vh * 0.5, 4], [e + vh * 1.5, 5]];
+    curve.current = [[a, 0], [a + legs * 0.32, STOP.call], [a + legs * 0.93, STOP.store], [c - vh, 1], [c, 2], [Math.max(c + 1, o - vh * 0.75), 2], [o + vh * 0.1, 3], [Math.max(o + vh * 0.1 + 1, e - vh * 0.7), 3], [e + vh * 0.25, 4], [e + vh * 1.05, 5]];
   }, []);
   const toScroll = useCallback((w: number) => {
     const c = curve.current;

@@ -25,17 +25,25 @@ create table public.inquiries (
   budget          text check (char_length(budget) between 1 and 40),
   timeline        text check (char_length(timeline) between 1 and 40),
   links           text check (char_length(links) between 1 and 1000),
-  -- the archivist's side
+  -- the archivist's side. "Read" and "archived" are facts of their own, so archiving a slip doesn't forget it was answered.
   is_read         boolean not null default false,
   is_archived     boolean not null default false,
-  status          text not null default 'new' check (status in ('new', 'in_progress', 'replied', 'closed')),
-  note            text check (char_length(note) <= 4000)
+  status          text not null default 'new' check (status in ('new', 'in_progress', 'replied', 'completed')),
+  note            text check (char_length(note) <= 4000),
+  -- when the email alert was accepted for delivery; null while it hasn't been
+  notified_at     timestamptz,
+  -- what the archive searches: everything the sender wrote, and the number on the stamp
+  haystack        text generated always as (
+    lpad(number::text, greatest(4, length(number::text)), '0') || ' ' || name || ' ' || email || ' ' || coalesce(company, '') || ' ' || coalesce(role, '') || ' ' ||
+    coalesce(project_type, '') || ' ' || message || ' ' || coalesce(links, '')
+  ) stored
 );
 
 comment on table public.inquiries is
   'Order slips from the contact form. Contains personal data. Inserted only by the site server (secret key).';
 
 create index inquiries_open_idx on public.inquiries (is_archived, created_at desc);
+create index inquiries_haystack_trgm_idx on public.inquiries using gin (haystack extensions.gin_trgm_ops);
 
 create trigger inquiries_touch before update on public.inquiries
   for each row execute function public.unbuilt_touch();
@@ -43,10 +51,12 @@ create trigger inquiries_touch before update on public.inquiries
 -- ---------------------------------------------------------------- access
 alter table public.inquiries enable row level security;
 alter table public.inquiries force row level security;
-revoke all on table public.inquiries from anon, authenticated;
+revoke all on table public.inquiries from anon, authenticated, service_role;
 revoke all on sequence public.inquiries_number_seq from anon, authenticated;
 
+-- The site server can add a slip, look one up and record that its alert went out. It can't rewrite or delete one.
 grant select, insert on table public.inquiries to service_role;
+grant update (notified_at) on table public.inquiries to service_role;
 grant select, delete on table public.inquiries to authenticated;
 grant update (is_read, is_archived, status, note) on table public.inquiries to authenticated;
 

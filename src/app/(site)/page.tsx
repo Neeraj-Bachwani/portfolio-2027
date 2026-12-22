@@ -5,10 +5,12 @@ import { HumanAfterAll } from "@/sections/about/HumanAfterAll";
 import { AboutSpread } from "@/sections/about/AboutSpread";
 import { Built } from "@/sections/built/Built";
 import { End } from "@/sections/end/End";
+import { structuredData } from "./structuredData";
 
 export default function Home() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
       <SiteNav />
       <main>
         <Hero />

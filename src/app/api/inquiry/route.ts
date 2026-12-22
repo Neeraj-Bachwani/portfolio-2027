@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
+import { after } from "next/server";
 import { EMPTY, KINDS, readSlip, type Errors, type Field, type Kind, type Slip } from "@/lib/inquiry";
+import { sendAlerts } from "@/lib/server/notify";
 import { supabaseAdmin } from "@/lib/server/supabase";
 
 /**
@@ -8,7 +10,8 @@ import { supabaseAdmin } from "@/lib/server/supabase";
  * The contact form posts JSON here; this route is the only writer. It judges
  * the slip with the same rules as the form (src/lib/inquiry.ts), rate-limits by
  * an HMAC of the visitor's IP (never the IP itself), and answers with success
- * only once the row is committed. Reading is for THE_ARCHIVE alone.
+ * only once the row is committed. Reading is for THE_ARCHIVE alone. The email
+ * alert goes out after the answer and can't change it (src/lib/server/notify.ts).
  *
  * Schema: supabase/migrations/20261222000000_inquiries.sql
  */
@@ -109,6 +112,7 @@ export async function POST(req: Request) {
       }
       throw row.error;
     }
+    after(sendAlerts);
     return done(row.data.number);
   } catch (err) {
     // The code only: a database message could quote what the visitor wrote.

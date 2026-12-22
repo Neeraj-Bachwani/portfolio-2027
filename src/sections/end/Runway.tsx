@@ -122,7 +122,8 @@ export function Call({ ringing, done, ready, onHold, onAnswer }: CallProps) {
         {hint}
       </p>
       <p id="end-how" className="sr-only">
-        Hold the E key, or press and hold this button. Pressing Enter once also answers.
+        <span className="by-key">Hold the E key, or press and hold this button. Pressing Enter once also answers.</span>
+        <span className="by-touch">Press and hold this button.</span>
       </p>
       <div className="end-ways">
         <Ctl glyph="answer" onClick={onAnswer}>

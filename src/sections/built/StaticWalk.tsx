@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { PROJECTS } from "@/content/projects";
 import { builtState } from "@/lib/builtState";
 import { Shortcut } from "@/components/guide/Shortcut";
+import { ProjectIndex } from "./ProjectIndex";
 import { GLASS, ROOMS } from "./rooms";
 import { ScreenStill } from "./ScreenStill";
 import { Still } from "./Still";
@@ -115,6 +116,7 @@ export function StaticWalk({ onProject }: { onProject: (open: boolean) => void }
           </div>
         );
       })}
+      <ProjectIndex />
     </section>
   );
 }

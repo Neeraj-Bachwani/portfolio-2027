@@ -551,7 +551,7 @@ function PreviewDialog({ entry, onClose }: { entry: Entry | null; onClose: () =>
 
 /* ----------------------------------------------------------------- bits */
 
-function Check({
+export function Check({
   checked,
   indeterminate = false,
   disabled = false,

@@ -13,14 +13,14 @@ export function Credits({ live }: { live: boolean }) {
       if (!live) return;
       gsap
         .timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: root.current, start: "top top", end: "bottom bottom", scrub: true } })
-        .fromTo("[data-credit=line]", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.16 }, 0.62)
-        .fromTo("[data-credit=meta]", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12 }, 0.84)
+        .fromTo("[data-credit=line]", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.18 }, 0.58) // as the last lantern goes
+        .fromTo("[data-credit=meta]", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12 }, 0.82)
         .set({}, {}, 1);
     },
     { scope: root, dependencies: [live], revertOnUpdate: true },
   );
   return (
-    <footer ref={root} data-end="end" className={`relative z-10 ${live ? "h-[330svh]" : "bg-void"}`}>
+    <footer ref={root} data-end="end" className={`relative z-10 ${live ? "h-[230svh]" : "bg-void"}`}>
       <div className={`flex h-svh flex-col items-center justify-center px-(--grid-gutter) text-center ${live ? "sticky top-0" : ""}`}>
         <p data-credit="line" className="display end-after text-bone">
           Human after all.

@@ -12,6 +12,7 @@ import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { jump } from "@/lib/jump";
 import { Shortcut } from "@/components/guide/Shortcut";
 import { ExperienceSetting } from "./ExperienceSetting";
+import { ProjectIndex } from "./ProjectIndex";
 import { PROJECTS } from "@/content/projects";
 import { roomAt, ROOMS } from "./rooms";
 import { StaticWalk } from "./StaticWalk";
@@ -301,6 +302,7 @@ function Walk({ tier, calm, ready, onFail, onProject }: WalkProps) {
           <Shortcut onClick={toCairn} />
         </div>
         </div>
+        <ProjectIndex />
 
         {/* Pinned over the televisions every frame by BuiltWorld.pin() */}
         <ul aria-label="Projects" hidden={!atCairn} className="pointer-events-none absolute inset-0">

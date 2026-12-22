@@ -16,6 +16,8 @@ type Say = {
   at: number;
   /** Dark ink, for a light place. */
   dark?: boolean;
+  /** The middle is taken by words: it stands to the left of them. */
+  side?: boolean;
   /** Something busy lies behind it: it brings its own ground. */
   plate?: boolean;
   /** Seconds of stillness before it speaks. */
@@ -42,7 +44,7 @@ function guide(): Say | null {
     }
     if ((rect("order")?.top ?? vh) < vh * 0.8) return null;
     const contact = rect("contact")!;
-    if (contact.top < vh * 0.75) return contact.top < vh * 0.1 && contact.bottom > vh * 0.9 ? { text: "the order slip is below.", at: 0.9, after: 3.5 } : null;
+    if (contact.top < vh * 0.75) return contact.top < vh * 0.1 && contact.bottom > vh * 0.9 ? { text: "the order slip is below.", at: 0.9, after: 3.5, side: true } : null;
     const live = document.getElementById("the-other-end")!.dataset.live === "true";
     if (!live) return end.top > -vh * 2 ? { text: "the experience continues.", at: Math.max(0, -end.top / vh / 4), dark: end.top > -vh * 1.6 } : null;
     const w = endState.shown;
@@ -69,7 +71,7 @@ function guide(): Say | null {
     const u = through(hinge, vh);
     return { text: "keep scrolling.", at: u, dark: u > 0.72 };
   }
-  return heroState.introStarted ? { text: heroState.scroll < 0.3 ? "scroll to dissect." : "keep scrolling.", at: heroState.scroll, after: heroState.scroll < 0.05 ? 2.6 : 1.8 } : null;
+  return heroState.introStarted && document.documentElement.dataset.invite !== "out" ? { text: heroState.scroll < 0.3 ? "scroll to dissect." : "keep scrolling.", at: heroState.scroll, after: heroState.scroll < 0.05 ? 2.6 : 1.8 } : null;
 }
 
 /**
@@ -104,6 +106,7 @@ export function ScrollGuide() {
       put("ink", g.dark ? "dark" : "light");
       put("act", String(!!g.act));
       put("plate", String(!!g.plate));
+      put("side", String(!!g.side));
       put("still", String(now - still > (g.after ?? 2.4) * 1000));
       el.style.setProperty("--at", Math.min(1, Math.max(0, g.at)).toFixed(3));
       setText(g.text);
