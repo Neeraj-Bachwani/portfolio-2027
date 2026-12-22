@@ -1,7 +1,6 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { useProgress } from "@react-three/drei";
 import { heroDom } from "@/lib/heroState";
 import { TargetingRings } from "./TargetingRings";
 
@@ -50,7 +49,6 @@ const mono = "font-mono text-micro uppercase tracking-[var(--tracking-mono)]";
 /** HTML layer of the hero: typography, specimen labels, reticle, readouts. */
 export function HeroOverlay({ touch }: { touch: boolean }) {
   const stage = useRef<HTMLDivElement>(null);
-  const { progress, active } = useProgress();
 
   // Leader lines start at the label's inner edge. Use offset metrics, which
   // ignore GSAP transforms, and recompute on resize.
@@ -176,13 +174,8 @@ export function HeroOverlay({ touch }: { touch: boolean }) {
       </div>
 
       {/* Bottom bar */}
-      <footer data-scroll="chrome" className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-6 p-(--grid-gutter)">
-        <div data-intro="chrome" className="flex items-center gap-3 whitespace-nowrap">
-          <span className="relative block h-8 w-px overflow-hidden bg-ash">
-            <span className="absolute inset-x-0 top-0 h-1/2 animate-[scrollcue_2.4s_var(--ease-expo)_infinite] bg-signal" />
-          </span>
-          <span data-scramble className={`${mono} text-fog`}>Scroll to dissect</span>
-        </div>
+      <footer data-scroll="chrome" className="absolute inset-x-0 bottom-0 flex items-end justify-end gap-6 p-(--grid-gutter)">
+        {/* (what lies below is said by components/guide/ScrollGuide) */}
         <div data-intro="chrome" className="text-right whitespace-nowrap">
           <p data-scramble className={`${mono} text-fog`}>{touch ? (
               "Swipe to rotate"
@@ -214,12 +207,6 @@ export function HeroOverlay({ touch }: { touch: boolean }) {
         <span className="text-signal">[01]</span> About
       </p>
 
-      {/* Loader */}
-      <div data-loader className="absolute inset-0 grid place-items-center">
-        <p className={`${mono} text-fog`}>
-          Loading specimen_00 <span className="text-signal tabular-nums">{Math.round(active ? progress : 100)}%</span>
-        </p>
-      </div>
     </div>
   );
 }

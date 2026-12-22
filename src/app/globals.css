@@ -128,15 +128,6 @@
   100% { transform: translate(0, 0); }
 }
 
-@keyframes scrollcue {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(200%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -199,4 +190,1627 @@ html.cc-on select {
 }
 html.cc-on canvas.cursor-crosshair {
   cursor: crosshair !important;
+}
+
+/* ---- SYSTEM BOOT (components/boot/BootScreen) ---- */
+/* The page underneath can't scroll while the boot screen is up. */
+html:has(body > [data-boot-screen]:not([data-leaving])) {
+  overflow: hidden;
+}
+.boot {
+  transition: opacity 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.15s;
+}
+.boot[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Fast loads never flash the copy: it only appears if loading takes a moment. */
+.boot-content {
+  animation: boot-in 0.5s ease-out 0.3s both;
+  transition:
+    opacity 0.3s ease-out,
+    transform 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.boot[data-leaving] .boot-content {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.boot-count {
+  font-size: clamp(4.5rem, 16vw, 13rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.boot-bar {
+  transition: transform 0.35s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.boot-caret {
+  animation: boot-caret 1.05s steps(1) infinite;
+}
+@keyframes boot-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes boot-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot,
+  .boot-content,
+  .boot-bar {
+    transition-duration: 0.2s;
+    transition-delay: 0s;
+  }
+  .boot[data-leaving] .boot-content {
+    transform: none;
+  }
+  .boot-caret {
+    animation: none;
+  }
+}
+
+/* ---- THE_BUILT (sections/built) ---- */
+/* Real buttons lie over the televisions; the frame appears only when one is chosen. */
+.built-screen::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  min-width: 44px;
+  min-height: 44px;
+  opacity: 0;
+  transform: scale(1.05);
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.45s var(--ease-expo);
+  --c: var(--color-bone);
+  /* four corners cut from a border: gradients stall Chrome for a quarter of a second when they first show */
+  border: 2px solid var(--c);
+  clip-path: polygon(
+    0 0, 16px 0, 16px 16px, 0 16px, 0 0,
+    100% 0, 100% 16px, calc(100% - 16px) 16px, calc(100% - 16px) 0, 100% 0,
+    100% 100%, calc(100% - 16px) 100%, calc(100% - 16px) calc(100% - 16px), 100% calc(100% - 16px), 100% 100%,
+    0 100%, 0 calc(100% - 16px), 16px calc(100% - 16px), 16px 100%, 0 100%,
+    100% 100%, 100% 0
+  );
+}
+.built-screen:hover::after,
+.built-screen:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+.built-fade {
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+.built-fade[data-show="true"] {
+  opacity: 1;
+}
+/* The experience chosen for the shrine wins over the system-wide reduced-motion rule above. */
+[data-experience="cinematic"] .built-fade,
+[data-experience="cinematic"] .built-screen::after {
+  transition-duration: 0.5s !important;
+}
+[data-experience]:not([data-experience="cinematic"]) .built-screen::after {
+  transform: none;
+}
+/* A television in the photograph: one place in the wide picture, another in the tall one. */
+.built-hotspot {
+  left: var(--wl);
+  top: var(--wt);
+  width: var(--ww);
+  height: var(--wh);
+  transform: var(--wm);
+}
+@media (orientation: portrait) {
+  .built-hotspot {
+    left: var(--tl);
+    top: var(--tt);
+    width: var(--tw);
+    height: var(--th);
+    transform: var(--tm);
+  }
+}
+/* A still on the switched-off glass of the photograph: light only, softer towards the curve. */
+.built-glass {
+  border-radius: 9% / 11%;
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(farthest-side, #000 82%, rgb(0 0 0 / 0.55));
+}
+.built-glass img {
+  object-fit: fill; /* the glass is seen at an angle: squeeze, never crop */
+}
+
+/* ---- THE_OTHER_END (sections/end) ---- */
+/* In the white room the nav is simply printed on the paper. */
+header[data-on-void] > :not(#site-index) {
+  --color-bone: #0b0b0b;
+  --color-fog: #1f1f1f;
+  --color-smoke: #6b6b6b;
+}
+/* The slip is read without the nav printed across it. */
+header[data-site-nav] {
+  transition-property: background-color, box-shadow, opacity, visibility;
+}
+header[data-away] {
+  opacity: 0;
+  visibility: hidden;
+}
+/* ---- there is more below ---- */
+.guide {
+  position: fixed;
+  z-index: 15;
+  left: 50%;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: var(--color-bone);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s ease-out,
+    visibility 0s linear 0.45s,
+    color 0.35s;
+}
+.guide[data-show="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.guide[data-ink="dark"] {
+  color: var(--color-ink);
+}
+.guide-say {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 450;
+  letter-spacing: -0.012em;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(0.9rem);
+  transition:
+    opacity 0.25s ease-in,
+    transform 0.25s ease-in;
+}
+.guide-line {
+  position: relative;
+  width: 1px;
+  height: 3.4rem;
+  background: color-mix(in srgb, currentColor 34%, transparent);
+  transform: scaleY(0.52);
+  transform-origin: 50% 100%;
+  transition: transform 0.7s var(--ease-expo);
+}
+.guide-line i {
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 3px;
+  height: 0.95rem;
+  background: var(--color-signal);
+  transform: translateY(calc(var(--at, 0) * 2.45rem));
+}
+.guide[data-still="true"] .guide-say {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s ease-out,
+    transform 0.9s var(--ease-expo);
+}
+.guide[data-still="true"] .guide-line {
+  transform: none;
+}
+/* a thing let go of, not a thing that bounces: it falls out of the screen, and the next one follows */
+.guide[data-still="true"][data-calm="false"] .guide-line i {
+  animation: guide-sink 2.6s cubic-bezier(0.55, 0, 0.75, 0.4) infinite !important;
+}
+@keyframes guide-sink {
+  0% { transform: translateY(0) scaleY(0); transform-origin: 50% 0; }
+  22% { transform: translateY(0) scaleY(1); transform-origin: 50% 0; }
+  78%, 100% { transform: translateY(3.6rem) scaleY(1); transform-origin: 50% 0; }
+}
+.guide[data-side="true"] {
+  left: 21%;
+}
+@media (max-width: 1023px) {
+  .guide[data-side="true"] {
+    display: none; /* no room beside them, and the slip can already be seen */
+  }
+}
+.guide[data-plate="true"] .guide-say {
+  padding: 0.5rem 0.75rem 0.55rem;
+  background: rgb(5 5 5 / 0.82);
+}
+.guide[data-plate="true"] .guide-line {
+  background: var(--color-ink);
+}
+/* here something has to be done first; said on the white, beside the pedestal */
+.guide[data-act="true"] {
+  left: 34%;
+}
+.guide[data-act="true"] .guide-line {
+  display: none;
+}
+.guide[data-act="true"] .guide-say {
+  margin-bottom: calc(var(--grid-gutter) + 0.4rem);
+}
+.guide[data-calm="true"] :is(.guide-say, .guide-line) {
+  transform: none;
+}
+@media (max-width: 767px) {
+  .cut {
+    margin-bottom: 3.6rem; /* the guide speaks below it */
+  }
+  .guide-say {
+    font-size: 0.9375rem;
+  }
+  .guide[data-act="true"] {
+    left: var(--grid-gutter);
+    bottom: 50svh;
+    transform: none;
+  }
+  .guide[data-act="true"] .guide-say {
+    margin: 0;
+  }
+  .guide-line {
+    height: 2.4rem;
+  }
+  .guide-line i {
+    height: 0.7rem;
+    transform: translateY(calc(var(--at, 0) * 1.7rem));
+  }
+}
+
+/* ---- straight to the projects ---- */
+.cut {
+  display: block;
+  margin-top: 1.1rem;
+  text-align: left;
+  color: var(--color-bone);
+  outline: none;
+}
+.cut-id b {
+  font-weight: inherit;
+  color: var(--color-signal);
+}
+.cut-plan {
+  display: block;
+  width: 13.75rem;
+  height: 2.75rem;
+  margin-top: 0.35rem;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+}
+.cut-floor,
+.cut-gate,
+.cut-sets {
+  opacity: 0.5;
+  transition: opacity 0.3s;
+}
+.cut-way {
+  stroke: var(--color-signal);
+  stroke-width: 2.2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.cut-you {
+  fill: var(--color-signal);
+  stroke: none;
+}
+.cut-sets {
+  opacity: 0.85;
+  transition:
+    opacity 0.12s,
+    fill 0.12s,
+    stroke 0.12s;
+}
+.cut-say {
+  display: block;
+  margin-top: 0.3rem;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 450;
+  letter-spacing: -0.012em;
+}
+.cut:is(:hover, :focus-visible) .cut-gate:not(.cut-out) {
+  opacity: 1;
+}
+.cut:is(:hover, :focus-visible) .cut-sets {
+  opacity: 1;
+  fill: var(--color-signal);
+  stroke: var(--color-signal);
+}
+.cut:is(:hover, :focus-visible) .cut-way {
+  stroke-dashoffset: 0;
+}
+.cut:is(:hover, :focus-visible) .cut-you {
+  transform: translateX(140px);
+}
+[data-experience="cinematic"] .cut .cut-way {
+  transition: stroke-dashoffset 0.65s cubic-bezier(0.6, 0, 0.2, 1);
+}
+[data-experience="cinematic"] .cut .cut-you {
+  transition: transform 0.65s cubic-bezier(0.6, 0, 0.2, 1);
+}
+[data-experience="cinematic"] .cut:is(:hover, :focus-visible) .cut-sets {
+  animation: cut-on 0.42s steps(1) 0.52s backwards !important;
+}
+/* tubes, warming up */
+@keyframes cut-on {
+  0%, 38% { fill: transparent; stroke: currentColor; }
+  20%, 60% { fill: var(--color-bone); stroke: var(--color-bone); }
+}
+.cut:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 0.7rem;
+}
+.cut:active .cut-say {
+  color: var(--color-signal);
+}
+.end {
+  --hold: 0;
+  --slip: #e9e1cc;
+  --slip-ink: #1a1512;
+  --slip-red: #b80f1a;
+}
+.end-stage {
+  margin-bottom: -100lvh;
+}
+.end-runway {
+  height: 690svh;
+}
+.end-fade {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease-out,
+    visibility 0s linear 0.6s;
+}
+.end-fade[data-show="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+[data-experience="cinematic"] .end-fade {
+  transition-duration: 0.6s, 0s !important;
+}
+/* Behind contact and form the picture steps back, so words can be read over it. */
+.end-shade {
+  opacity: 0;
+  background: #050303;
+  transition: opacity 0.8s ease-out;
+}
+.end-shade[data-at="past"] {
+  opacity: 0.22;
+}
+/* Reading the wall going by, nothing is printed over it. */
+header[data-falling] {
+  opacity: 0;
+}
+/* what rises from behind its own baseline */
+.rise {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.06em 0.04em 0.24em;
+  margin: -0.06em -0.04em -0.24em;
+  vertical-align: top;
+}
+.rise > span {
+  display: inline-block;
+  transform: translateY(118%);
+  transition: transform 0.5s cubic-bezier(0.5, 0, 0.8, 0.4);
+}
+[data-show="true"] .rise > span,
+[data-done="true"] .rise > span {
+  transform: none;
+  transition: transform 1.15s var(--ease-expo) calc(var(--n) * 85ms);
+}
+[data-experience="cinematic"] .rise > span {
+  transition-duration: 0.5s !important;
+}
+[data-experience="cinematic"] [data-show="true"] .rise > span {
+  transition-duration: 1.15s !important;
+}
+.end-ident {
+  left: var(--grid-gutter);
+  top: calc(var(--grid-gutter) + 4.25rem);
+}
+.end-meta,
+.end-incoming {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+.end-incoming {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 0.7rem;
+}
+/* A small bell seen from the front: still between rings, shaken while the hammers strike. */
+.end-pulse {
+  position: relative;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-signal);
+}
+.end-pulse::before,
+.end-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -0.32rem;
+  border-radius: 50%;
+  border: 1px solid var(--color-signal);
+  opacity: 0;
+}
+[data-ringing="strike"] [data-on="true"] .end-pulse::before,
+[data-ringing="strike"] [data-on="true"] .end-pulse::after {
+  animation: end-wave 0.95s ease-out infinite !important;
+}
+[data-ringing="strike"] [data-on="true"] .end-pulse::after {
+  animation-delay: 0.3s !important;
+}
+[data-ringing="strike"] [data-experience="cinematic"] .end-pulse {
+  animation: end-shake 0.05s linear infinite alternate !important;
+}
+[data-experience]:not([data-experience="cinematic"]) .end-pulse::before {
+  opacity: 0.6;
+}
+[data-experience]:not([data-experience="cinematic"]) :is(.end-pulse, .end-pulse::before, .end-pulse::after) {
+  animation: none !important;
+}
+@keyframes end-wave {
+  from { transform: scale(0.6); opacity: 0.9; }
+  to { transform: scale(2.1); opacity: 0; }
+}
+@keyframes end-shake {
+  from { transform: translateX(-0.75px); }
+  to { transform: translateX(0.75px); }
+}
+.end-line {
+  left: var(--grid-gutter);
+  top: max(21svh, 10.4rem); /* always clear of the "incoming call" above it */
+  font-size: clamp(3.4rem, min(7.3vw, 12svh), 9rem);
+  line-height: 0.94;
+  letter-spacing: -0.018em;
+}
+/* what is no longer said makes room at once */
+[data-experience="cinematic"] .end-fade:not([data-show="true"]) {
+  transition: opacity 0.22s ease-in, visibility 0s linear 0.22s !important;
+}
+/* ---- the shop is not the end ---- */
+.end-invite {
+  left: var(--grid-gutter);
+  bottom: calc(var(--grid-gutter) - 0.6rem);
+}
+.end-mind {
+  margin-top: 0.85rem;
+  font-size: clamp(2.9rem, min(5vw, 10svh), 6.25rem);
+  line-height: 0.86;
+  letter-spacing: -0.018em;
+}
+.end-invite .ctl {
+  margin-top: 0.7rem;
+  font-size: clamp(1.0625rem, 1.3vw, 1.35rem);
+}
+[data-experience="cinematic"] .end-invite[data-show="true"] {
+  transition-delay: 0.15s !important;
+}
+/* a phone on its side */
+@media (max-height: 480px) and (orientation: landscape) {
+  .end-line {
+    top: 6.6rem;
+    font-size: 2.5rem;
+  }
+  .end-mind {
+    font-size: 2.5rem;
+  }
+  .end-invite .end-meta {
+    display: none;
+  }
+}
+/* light enough to read by, dark enough to read on */
+.end-floor {
+  background: radial-gradient(120% 90% at 0% 100%, rgb(5 5 5 / 0.72), transparent 62%);
+}
+.end-skip {
+  right: var(--grid-gutter);
+  top: calc(var(--grid-gutter) + 3.7rem);
+}
+
+/* ---- secondary controls: a small dial and a lowercase word ---- */
+.ctl,
+.sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  outline: none;
+  pointer-events: auto;
+}
+.ctl {
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 450;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+.ctl-glyph {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ctl-ring {
+  opacity: 0.38;
+  stroke-width: 1;
+}
+.ctl-arc {
+  stroke: var(--color-signal);
+  stroke-width: 1.7;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(35deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 0.55s var(--ease-expo);
+}
+:is(.ctl, .sound-toggle):is(:hover, :focus-visible) .ctl-arc {
+  stroke-dashoffset: 0;
+}
+.ctl-label {
+  transition: transform 0.45s var(--ease-expo);
+}
+.ctl:hover .ctl-label {
+  transform: translateX(0.2rem);
+}
+:is(.ctl, .sound-toggle):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+.ctl-bars path {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scaleY(0.12);
+  transition: transform 0.4s var(--ease-expo);
+}
+[data-lit="true"] .ctl-bars path {
+  transform: none;
+}
+.sound-toggle {
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin-block: -0.85rem;
+  color: var(--color-fog);
+  transition: color 0.2s;
+}
+.sound-toggle:hover {
+  color: var(--color-bone);
+}
+.sound-toggle .ctl-glyph {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+/* ringing, and nobody can hear it */
+[data-ringing="strike"] .sound-toggle:not([data-lit="true"]) .ctl-arc {
+  stroke-dashoffset: 0;
+}
+.sound-note {
+  position: absolute;
+  top: 2rem;
+  right: 0;
+  width: max-content;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  text-transform: none;
+  font-size: 0.875rem;
+  letter-spacing: -0.01em;
+  color: var(--color-fog);
+  transition: opacity 0.5s;
+}
+.sound-note[data-gone="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- asked on arrival: the same mark, large, before it goes to the menu ---- */
+.invite {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  animation: invite-in 0.7s 0.15s ease-out backwards;
+}
+@keyframes invite-in {
+  from { opacity: 0; }
+}
+.invite[data-leaving] {
+  pointer-events: none;
+}
+.invite-dark {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(75% 70% at 50% 50%, rgb(5 5 5 / 0.93) 25%, rgb(5 5 5 / 0.74));
+}
+.invite-button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1.75rem;
+  padding: 2.5rem;
+  outline: none;
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.invite .ctl-glyph {
+  width: clamp(6.5rem, 9vw, 9rem);
+  height: auto;
+  aspect-ratio: 1;
+  stroke-width: 0.9;
+}
+.invite .ctl-ring {
+  stroke-width: 0.35;
+}
+.invite .ctl-arc {
+  stroke-width: 0.7;
+  transition-duration: 0.9s;
+}
+.invite-button:is(:hover, :focus-visible) .ctl-arc,
+.invite [data-lit="true"] .ctl-arc {
+  stroke-dashoffset: 0;
+}
+.invite-button:is(:hover, :focus-visible) .ctl-bars path {
+  transform: scaleY(0.75);
+}
+.invite-button[data-lit="true"] .ctl-bars path {
+  transform: none;
+}
+.invite-words {
+  display: grid;
+  gap: 0.6rem;
+}
+.invite-say {
+  font-size: clamp(1.625rem, 2.7vw, 2.75rem);
+  font-weight: 450;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.invite-how {
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  color: var(--color-fog);
+  text-decoration: underline;
+  text-decoration-color: var(--color-signal);
+  text-underline-offset: 0.35em;
+}
+.invite-button:focus-visible .invite-how {
+  color: var(--color-bone);
+  outline: 2px solid var(--color-signal);
+  outline-offset: 6px;
+}
+/* a breath in the bars, so that it reads as something waiting to be let out */
+.invite[data-cinematic="true"] .invite-button:not(:hover, :focus-visible, [data-lit="true"]) .ctl-bars path {
+  animation: invite-breath 1.9s ease-in-out infinite alternate !important;
+}
+.invite .ctl-bars path:nth-child(2) {
+  animation-delay: -0.7s !important;
+}
+.invite .ctl-bars path:nth-child(3) {
+  animation-delay: -1.5s !important;
+}
+.invite .ctl-bars path:nth-child(4) {
+  animation-delay: -0.3s !important;
+}
+@keyframes invite-breath {
+  from { transform: scaleY(0.12); }
+  to { transform: scaleY(0.5); }
+}
+/* while it is out, its place in the menu is empty; when it lands, the arc closes once around it */
+[data-invite="out"] [data-site-nav] :is(.sound-toggle .ctl-glyph, .sound-note) {
+  opacity: 0;
+}
+[data-invite="home"] [data-site-nav] .ctl-arc {
+  stroke-dashoffset: 0;
+}
+
+/* ---- the call ---- */
+.end-call {
+  left: var(--grid-gutter);
+  bottom: calc(var(--grid-gutter) - 0.6rem);
+  --d: min(15.5vw, 29svh, 16.5rem);
+}
+.end-call[data-done="true"] {
+  opacity: 1;
+  visibility: visible;
+  animation: end-leave 0.5s ease-in 0.75s forwards !important;
+}
+@keyframes end-leave {
+  to { opacity: 0; visibility: hidden; }
+}
+.end-answer {
+  margin-top: clamp(1.1rem, 3svh, 2.25rem);
+  font-size: min(6.1vw, 12.5svh, 7.5rem);
+  line-height: 0.86;
+  letter-spacing: -0.018em;
+}
+.end-hint {
+  margin-top: 0.9rem;
+  font-family: var(--font-sans);
+  font-size: clamp(1.125rem, 1.45vw, 1.5rem);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  animation: end-in 0.35s ease-out;
+}
+@keyframes end-in {
+  from { opacity: 0; }
+}
+.end-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.6rem;
+  margin-top: 0.75rem;
+}
+.dial {
+  position: relative;
+  display: block;
+  width: var(--d);
+  aspect-ratio: 1;
+  /* the drawing's rim, not its box, stands on the margin */
+  margin-left: calc(var(--d) * -0.025);
+  border-radius: 50%;
+  outline: none;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dial-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+}
+.dial-lines > *,
+.dial-plate {
+  transform-origin: 120px 120px;
+}
+.dial-rim {
+  stroke-width: 1;
+}
+.dial-arc {
+  stroke: var(--color-signal);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--hold));
+  opacity: min(1, calc(var(--hold) * 40));
+}
+.dial-out {
+  stroke: var(--color-signal);
+  opacity: 0;
+}
+.dial-stop {
+  stroke: var(--color-signal);
+  stroke-width: 3;
+  transition: stroke-width 0.25s;
+}
+.dial-ticks {
+  stroke-width: 0.9;
+  opacity: 0.5;
+}
+/* the marks light up in the order the finger passes them */
+.dial-lit {
+  position: absolute;
+  inset: 0;
+  color: var(--color-signal);
+  mask-image: conic-gradient(from 144deg, #000 calc(var(--hold) * 336deg), transparent 0);
+}
+.dial-lit .dial-ticks {
+  opacity: 1;
+  stroke-width: 1.9;
+}
+/* The holes are what turns: one hole on, like the shortest number there is. */
+.dial-plate {
+  transform: rotate(calc(var(--hold) * 36deg));
+}
+.dial-hole {
+  fill: var(--color-signal);
+  fill-opacity: calc(var(--hold) * 10 - var(--k));
+  stroke-width: 0.9;
+}
+.dial-e {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-sans);
+  font-size: calc(var(--d) * 0.31);
+  font-weight: calc(260 + var(--hold) * 460);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  transform: scale(calc(1 - var(--hold) * 0.07));
+}
+.dial-word {
+  font-size: calc(var(--d) * 0.18);
+  letter-spacing: -0.01em;
+}
+/* a phone or tablet has no E to press */
+@media (pointer: coarse) {
+  .by-key {
+    display: none !important;
+  }
+}
+@media not (pointer: coarse) {
+  .by-touch {
+    display: none !important;
+  }
+}
+.dial:hover .dial-stop {
+  stroke-width: 6;
+}
+.dial:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 8px;
+}
+/* the bell is in the base; the whole drawing feels it */
+[data-ringing="strike"] [data-experience="cinematic"] .dial[data-down="false"] .dial-rim {
+  animation: end-shake 0.055s linear infinite alternate !important;
+}
+[data-experience="cinematic"] .dial[data-done="true"] .dial-out {
+  animation: dial-through 0.9s var(--ease-expo) forwards !important;
+}
+[data-experience="cinematic"] .dial[data-done="true"] .dial-e {
+  color: var(--color-signal);
+}
+@keyframes dial-through {
+  from { opacity: 1; stroke-width: 3; transform: scale(1); }
+  to { opacity: 0; stroke-width: 0.5; transform: scale(1.55); }
+}
+
+/* Contact: words and paper strips to the right of the telephone */
+.end-contact {
+  min-height: 90svh; /* the slip's edge already shows */
+  padding: calc(var(--grid-gutter) + 3.5rem) var(--grid-gutter) calc(var(--grid-gutter) + 1rem);
+}
+.end-contact-in {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.75rem, 4svh, 3.25rem);
+  margin-left: auto;
+  width: min(100%, max(39rem, 37vw));
+}
+.end-made {
+  font-size: clamp(3rem, 5.6vw, 8rem);
+  line-height: 0.86;
+  text-wrap: balance;
+}
+.end-lede {
+  margin-top: 1.25rem;
+  max-width: 30ch;
+  font-size: 1.25rem;
+}
+@media (min-width: 768px) {
+  .end-lede {
+    font-size: 1.5rem;
+  }
+}
+.end-sign {
+  font-size: 1rem;
+}
+.end-rail {
+  border-top: 3px solid #1b100c;
+  width: max-content;
+  max-width: 100%;
+}
+.end-strips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-inline: 0.5rem;
+}
+/* a strip holds still for whoever reaches for it */
+.end-hang:is(:hover, :focus-within) {
+  animation-play-state: paused !important;
+}
+.end-hang {
+  transform-origin: 50% 0;
+  animation: end-sway calc(4.6s + var(--i) * 0.73s) ease-in-out calc(var(--i) * -1.9s) infinite alternate;
+}
+@keyframes end-sway {
+  from { transform: rotate(-0.7deg); }
+  to { transform: rotate(0.8deg); }
+}
+[data-experience]:not([data-experience="cinematic"]) .end-hang {
+  animation: none;
+}
+[data-experience="cinematic"] .end-hang {
+  animation-duration: calc(4.6s + var(--i) * 0.73s) !important;
+}
+.end-strip {
+  position: relative;
+  display: flex;
+  writing-mode: vertical-rl;
+  align-items: center;
+  gap: 0.75rem;
+  width: clamp(4.25rem, 6vw, 7.25rem);
+  height: clamp(15.5rem, 38svh, 26rem);
+  padding: 1.35rem 0 1.1rem;
+  background: var(--slip);
+  color: var(--slip-ink);
+  border-top: 7px solid var(--slip-red);
+  outline: none;
+  transform-origin: 50% 0;
+  transition:
+    transform 0.5s var(--ease-expo),
+    background-color 0.2s,
+    color 0.2s;
+}
+.end-strip-red {
+  background: var(--slip-red);
+  color: var(--slip);
+  border-top-color: var(--slip);
+}
+:is(a, button).end-strip:is(:hover, :focus-visible) {
+  background: var(--slip-ink);
+  color: var(--slip);
+  transform: translateY(14px);
+}
+.end-strip:focus-visible {
+  outline: 3px solid var(--color-bone);
+  outline-offset: 4px;
+}
+.end-strip-jp {
+  font-family: var(--font-mincho);
+  font-weight: 800;
+  font-size: clamp(1.7rem, 2.4vw, 3rem);
+  line-height: 1.05;
+}
+.end-strip-en {
+  font-size: clamp(1.35rem, 1.5vw, 1.9rem);
+  line-height: 1;
+  text-transform: none;
+}
+/* On a desk the words, the rail and the slip below them are one column: same width, same edges. */
+@media (min-width: 1200px) {
+  .end-contact {
+    min-height: 0;
+    padding-bottom: 1.5rem;
+  }
+  /* the photograph has a lit lantern right behind the words */
+  [data-experience="static"] .end-contact::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 20%, rgb(5 5 5 / 0.66) 36%);
+    mask-image: linear-gradient(#000 80%, transparent);
+    pointer-events: none;
+  }
+  .end-contact-in {
+    position: relative;
+    container-type: inline-size;
+    width: calc(57rem * var(--slip-zoom, 1));
+    gap: clamp(1.5rem, 3.4svh, 2.5rem);
+  }
+  .end-made {
+    font-size: 8.4cqw;
+    white-space: nowrap;
+  }
+  .end-lede {
+    max-width: none;
+    margin-top: 1.4cqw;
+    font-size: 2.9cqw;
+  }
+  .end-rail {
+    width: 100%;
+  }
+  .end-strips {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    padding-inline: 0;
+  }
+  .end-hang {
+    flex: 1 1 0;
+  }
+  .end-hang .end-strip {
+    width: 100%;
+    height: clamp(17rem, 38svh, 26rem);
+  }
+  .end-hang .end-strip-jp {
+    font-size: min(4.7cqw, 5.2svh);
+    white-space: nowrap;
+  }
+  .end-hang .end-strip-en {
+    font-size: min(3.1cqw, 3.4svh);
+    white-space: nowrap;
+  }
+  .end-hang .end-strip-id {
+    left: 0.9rem;
+    font-size: clamp(0.875rem, 1.5cqw, 1.05rem);
+  }
+  .end-sign {
+    font-size: 1.125rem;
+  }
+}
+/* Five strips on one rail, on the narrowest phone too. */
+@media (max-width: 767px) {
+  .end-rail {
+    width: 100%;
+    max-width: 25rem;
+  }
+  .end-strips {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+  .end-hang {
+    flex: 1 1 0;
+  }
+  .end-hang .end-strip {
+    width: 100%;
+    height: clamp(17rem, 36svh, 20rem);
+  }
+  .end-hang .end-strip-id {
+    left: 0.25rem;
+  }
+}
+.end-strip-id {
+  position: absolute;
+  bottom: 1.1rem;
+  left: 0.55rem;
+  font-size: 0.8125rem;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+/* The order slip */
+.end-order {
+  padding: 3svh var(--grid-gutter) 9svh;
+}
+.slip {
+  position: relative;
+  margin-left: auto;
+  width: min(100%, 47rem);
+  background: var(--slip);
+  color: var(--slip-ink);
+  font-family: var(--font-sans);
+  padding: clamp(1.1rem, 2.6vw, 2.25rem);
+  color-scheme: light;
+}
+.slip ::selection {
+  background: var(--slip-red);
+  color: var(--slip);
+}
+.slip-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: clamp(1rem, 2.4vw, 2rem);
+  align-items: start;
+}
+.slip-title-jp {
+  writing-mode: vertical-rl;
+  font-family: var(--font-mincho);
+  font-weight: 800;
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+  line-height: 1;
+  color: var(--slip-red);
+}
+.slip-title {
+  font-size: clamp(2.6rem, 5.6vw, 5rem);
+  line-height: 0.86;
+  text-wrap: balance;
+}
+.slip-lead {
+  margin-top: 0.9rem;
+  max-width: 42ch;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+.slip-kinds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 1.75rem;
+  border: 2px solid var(--slip-red);
+}
+.slip-kind {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.8rem 0.7rem 0.9rem;
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.slip-kind + .slip-kind {
+  border-left: 1px solid var(--slip-red);
+}
+.slip-kind-jp {
+  font-family: var(--font-mincho);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--slip-red);
+}
+.slip-lines {
+  border: solid var(--slip-red);
+  border-width: 0 2px 2px;
+}
+.slip-line {
+  display: grid;
+  grid-template-columns: 10.5rem 1fr;
+  min-width: 0;
+}
+.slip-line + .slip-line {
+  border-top: 1px solid var(--slip-red);
+}
+.slip-head {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  align-content: start;
+  gap: 0.1rem 0.35rem;
+  padding: 0.85rem 0.7rem;
+  border-right: 1px solid var(--slip-red);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+.slip-no,
+.slip-jp {
+  font-family: var(--font-mincho);
+  font-weight: 800;
+  color: var(--slip-red);
+}
+.slip-jp {
+  grid-column: 2;
+  font-size: 0.875rem;
+}
+.slip-opt {
+  font-weight: 400;
+}
+.slip-cell {
+  min-width: 0;
+  transition: background-color 0.2s;
+}
+.slip-cell:focus-within {
+  background: #f8f3e6;
+}
+.slip-line[data-bad="true"] .slip-cell {
+  box-shadow: inset 5px 0 0 var(--slip-red);
+}
+.slip-input {
+  display: block;
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0.8rem 0.9rem;
+  background: transparent;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  color: #12215e; /* blue-black ink: what the visitor writes is never printed */
+  caret-color: var(--slip-red);
+  outline: none;
+  border-radius: 0;
+}
+.slip-input:focus-visible {
+  outline: 2px solid var(--slip-ink);
+  outline-offset: -2px;
+}
+.slip-input::placeholder {
+  color: #6d6150;
+  opacity: 1;
+}
+.slip-long {
+  line-height: 2rem;
+  padding-block: 0.6rem;
+  resize: vertical;
+  background-image: linear-gradient(to bottom, transparent calc(2rem - 1px), rgb(184 15 26 / 0.28) calc(2rem - 1px));
+  background-size: 100% 2rem;
+  background-position: 0 0.45rem;
+  background-attachment: local;
+}
+.slip-hint {
+  padding: 0 0.9rem 0.7rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: #54493c;
+}
+.slip-error {
+  padding: 0 0.9rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #9d0b15;
+}
+.slip-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  padding: 0.5rem 0.45rem;
+}
+.slip-choice {
+  position: relative;
+  padding: 0.55rem 0.75rem;
+  min-height: 2.75rem;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+:is(.slip-choice, .slip-kind):hover > span:last-child {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+:is(.slip-choice, .slip-kind):has(:focus-visible) {
+  outline: 2px solid var(--slip-ink);
+  outline-offset: -2px;
+}
+.slip-choice:has(:checked) {
+  color: #12215e;
+  font-weight: 600;
+}
+/* chosen the way a Japanese form is filled in: by circling it */
+.slip-ring {
+  position: absolute;
+  inset: 1px -1px;
+  width: calc(100% + 2px);
+  height: calc(100% - 2px);
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: #d0121e;
+  stroke-width: 1.5;
+}
+.slip-ring path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  visibility: hidden;
+}
+:checked + .slip-ring path {
+  visibility: visible;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.38s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.slip-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 1.4rem;
+}
+.slip-foot .slip-error {
+  flex: 1 1 16rem;
+  padding: 0;
+}
+.slip-send {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  min-height: 4.4rem;
+  padding: 0.6rem 1.5rem;
+  background: var(--slip-red);
+  color: var(--slip);
+  outline: none;
+  transition:
+    background-color 0.2s,
+    transform 0.12s;
+}
+.slip-send .display {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+.slip-send [lang] {
+  font-family: var(--font-mincho);
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.slip-send:hover {
+  background: var(--slip-ink);
+}
+.slip-send:active {
+  transform: translateY(3px);
+}
+.slip-send:focus-visible {
+  outline: 3px solid var(--slip-ink);
+  outline-offset: 4px;
+}
+.slip-send:disabled {
+  background: #6d6150;
+}
+.slip-small {
+  margin-top: 1.25rem;
+  font-size: 0.9375rem;
+  color: #54493c;
+}
+.slip-receipt {
+  padding: clamp(2rem, 6vw, 4.5rem) 0 1rem;
+}
+.slip-stamp {
+  display: grid;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: 100%;
+  padding: 1.1rem 1.5rem 1.2rem;
+  border: 6px solid var(--slip-red);
+  color: var(--slip-red);
+  mix-blend-mode: multiply;
+  transform: rotate(-4deg);
+  animation: slip-stamp 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.slip-stamp [lang] {
+  font-family: var(--font-mincho);
+  font-weight: 800;
+  font-size: 1.6rem;
+  letter-spacing: 0.35em;
+  line-height: 1;
+}
+.slip-stamp strong {
+  font-size: clamp(2.3rem, 6.4vw, 4.75rem);
+  line-height: 0.86;
+}
+.slip-stamp-no {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.35rem;
+}
+@keyframes slip-stamp {
+  from { opacity: 0; transform: rotate(-9deg) scale(1.7); }
+  45% { opacity: 1; transform: rotate(-3deg) scale(0.97); }
+}
+[data-experience="cinematic"] .slip-stamp {
+  animation-duration: 0.5s !important;
+}
+[data-experience]:not([data-experience="cinematic"]) .slip-stamp {
+  animation: none;
+}
+/* A desk has the room to show the whole slip at once: same print, less air. */
+@media (min-width: 768px) {
+  .end-order {
+    padding: clamp(0.75rem, 2.5svh, 3rem) var(--grid-gutter) 6svh;
+  }
+  /* The same print, a little larger, wherever all of it still fits on the screen. */
+  @media (min-width: 1200px) and (min-height: 850px) {
+    :root {
+      --slip-zoom: 1.08;
+    }
+  }
+  @media (min-width: 1600px) and (min-height: 960px) {
+    :root {
+      --slip-zoom: 1.18;
+    }
+  }
+  .slip {
+    width: min(100%, 57rem);
+    padding: 1.35rem 1.6rem;
+    zoom: var(--slip-zoom, 1);
+  }
+  .slip-line {
+    grid-template-columns: 10rem 1fr;
+  }
+  .slip-top {
+    gap: 1.5rem;
+  }
+  .slip-title-jp {
+    font-size: 2.2rem;
+  }
+  .slip-title {
+    font-size: clamp(3.2rem, 4.6vw, 4.1rem);
+  }
+  .slip-lead {
+    margin-top: 0.5rem;
+    max-width: none;
+  }
+  .slip-kinds {
+    margin-top: 0.9rem;
+  }
+  .slip-kind {
+    gap: 0.25rem;
+    padding: 0.55rem 0.7rem 0.6rem;
+  }
+  .slip-kind-jp {
+    font-size: 1.3rem;
+  }
+  .slip-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    align-items: baseline;
+    gap: 0.1rem 0.45rem;
+    padding: 0.62rem 0.7rem;
+  }
+  .slip-input {
+    min-height: 2.7rem;
+    padding-block: 0.45rem;
+  }
+  .slip-long {
+    padding-block: 0.4rem;
+    line-height: 1.85rem;
+    background-image: linear-gradient(to bottom, transparent calc(1.85rem - 1px), rgb(184 15 26 / 0.28) calc(1.85rem - 1px));
+    background-size: 100% 1.85rem;
+    background-position: 0 0.25rem;
+  }
+  .slip-choices {
+    gap: 0;
+    padding: 0.25rem 0.3rem;
+  }
+  .slip-choice {
+    min-height: 2.3rem;
+    padding: 0.35rem 0.52rem;
+    font-size: 1rem;
+  }
+  .slip-hint {
+    padding-bottom: 0.45rem;
+  }
+  .slip-foot {
+    margin-top: 0.9rem;
+  }
+  .slip-send {
+    min-height: 3.5rem;
+    padding-block: 0.4rem;
+  }
+  .slip-send .display {
+    font-size: 1.85rem;
+  }
+  .slip-small {
+    flex: 1;
+    margin-top: 0;
+  }
+  .slip-foot .slip-error:empty {
+    display: none;
+  }
+}
+.end-after {
+  font-size: clamp(2.75rem, 8.4vw, 9rem);
+  line-height: 0.9;
+}
+@media (max-width: 767px) {
+  .end-runway {
+    height: 640svh;
+  }
+  .end-contact {
+    min-height: 86svh;
+  }
+  .end-strips {
+    gap: 0.4rem;
+    padding-inline: 0;
+  }
+  .end-strip {
+    width: 3.9rem;
+    height: 14.5rem;
+  }
+  .slip-kinds {
+    grid-template-columns: 1fr 1fr;
+  }
+  .slip-kind:nth-child(3) {
+    border-left: 0;
+  }
+  .slip-kind:nth-child(n + 3) {
+    border-top: 1px solid var(--slip-red);
+  }
+  .slip-line {
+    grid-template-columns: 1fr;
+  }
+  .slip-head {
+    grid-template-columns: auto auto 1fr;
+    align-items: baseline;
+    border-right: 0;
+    padding-bottom: 0;
+  }
+  .slip-jp {
+    grid-column: 3;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  /* words and dial in the white above the telephone, never on it */
+  .end-ident {
+    top: 4.6rem;
+  }
+  .end-skip {
+    top: 4.15rem;
+  }
+  .end-line {
+    top: max(19svh, 9.2rem);
+    font-size: clamp(2.6rem, min(15.2vw, 10svh), 8.5rem);
+  }
+  .end-invite {
+    bottom: calc(var(--grid-gutter) + 3.4rem);
+  }
+  .end-mind {
+    font-size: clamp(2.9rem, min(14.6vw, 9svh), 7rem);
+  }
+  .end-call {
+    top: max(18.5svh, 9rem);
+    right: var(--grid-gutter);
+    bottom: auto;
+    --d: min(35vw, 21svh);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .dial {
+    grid-area: 1 / 2 / 3 / 3;
+    margin-right: calc(var(--d) * -0.025);
+  }
+  .end-answer {
+    grid-area: 1 / 1;
+    align-self: end;
+    margin-top: 0;
+    font-size: min(14.6vw, 9svh);
+  }
+  .end-hint {
+    grid-area: 2 / 1;
+    align-self: start;
+    margin-top: 0.6rem;
+  }
+  .end-ways {
+    grid-area: 3 / 1 / 4 / 3;
+    margin-top: 0.8rem;
+  }
+  .end-low {
+    padding-bottom: calc(var(--grid-gutter) + 4rem) !important;
+  }
+  .end-shade[data-at="past"] {
+    opacity: 0.45;
+  }
+}
+/* a phone on its side */
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  .end-ident {
+    top: 3.4rem;
+  }
+  .end-skip {
+    top: 2.9rem;
+  }
+  .end-incoming {
+    margin-top: 0.2rem;
+  }
+  .end-call {
+    --d: 34svh;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: 1.75rem;
+  }
+  .dial {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .end-answer {
+    align-self: end;
+    margin-top: 0;
+    font-size: 14svh;
+  }
+  .end-hint {
+    grid-area: 2 / 2;
+    align-self: start;
+    margin-top: 0.3rem;
+    font-size: 1rem;
+  }
+  .end-ways {
+    grid-area: 3 / 1 / 4 / 3;
+    margin-top: 0.4rem;
+  }
 }

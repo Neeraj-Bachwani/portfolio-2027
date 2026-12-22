@@ -6,6 +6,8 @@ export const HERO = {
   model: "/models/bust.glb",
   /** Same surface cut into thick plates (scripts/prepare-shards.mjs). */
   shards: "/models/bust-shards.glb",
+  /** File sizes, for byte progress when the response is compressed (no Content-Length). */
+  bytes: { model: 594_556, shards: 1_842_488 },
 
   /** Yaw (radians) applied to the raw scan so the face looks down +Z. */
   frontYaw: 0,

@@ -1,21 +1,21 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
+import { PORTRAIT, type Artwork } from "./artworkAssets";
+
 /**
- * Procedural supporting artwork for the magazine, rendered once in the
- * browser (no downloads, no licensing), in small steps so the page stays
- * responsive:
+ * Procedural supporting artwork for the magazine (no licensing, no stock):
  *
  *   chrome       an organic chrome sculpture, printed: monochrome halftone
  *                with a crimson core
  *   portraitDots a halftone plate of the portrait (dots only)
+ *
+ * Not loaded on the live site: the output is baked to
+ * public/images/about/{chrome-print,portrait-halftone}.webp (lossless).
+ * To regenerate after changing this file or the portrait, run the dev server,
+ * open /?bake-artwork, and save the two data-URL images it renders as lossless
+ * WebP under those names.
  */
-export type Artwork = {
-  chrome: string;
-  portraitDots: string;
-};
-
-export const PORTRAIT = "/images/about/portrait.jpg";
 
 const W = 720;
 const H = 960;

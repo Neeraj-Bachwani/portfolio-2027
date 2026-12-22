@@ -23,7 +23,7 @@ const blurStore = {
 /* ----------------------------------------------------------------- helpers */
 
 const pad = (n: number) => String(n).padStart(4, "0");
-const stamp = (iso: string) => {
+export const stamp = (iso: string) => {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, "0");
   // UTC, so server and browser render the same text (and the terminal reads one clock).
@@ -31,7 +31,7 @@ const stamp = (iso: string) => {
 };
 const kindOf = (e: Entry) => (e.body && e.sketch ? "Written + sketch" : e.sketch ? "Sketch" : "Written");
 
-type Purging = { ids: string[]; single: boolean } | null;
+export type Purging = { ids: string[]; single: boolean } | null;
 
 /* ----------------------------------------------------------------- list */
 
@@ -361,15 +361,17 @@ function Actions({
 
 /* ----------------------------------------------------------------- private note */
 
-function NoteEditor({
+export function NoteEditor({
   id,
   initial,
   onError,
   onEmptyClose,
+  save = saveNote,
   className = "",
 }: {
   id: string;
   initial: string;
+  save?: (id: string, note: string) => Promise<ActionResult>;
   onError: (t: string) => void;
   onEmptyClose: () => void;
   className?: string;
@@ -408,7 +410,7 @@ function NoteEditor({
           disabled={!dirty || pending}
           onClick={() =>
             start(async () => {
-              const r = await saveNote(id, value);
+              const r = await save(id, value);
               if (r.ok) setSaved(value.trim());
               else onError(r.error);
             })
@@ -435,12 +437,20 @@ function useModal(open: boolean) {
   return ref;
 }
 
-function PurgeDialog({
+export function PurgeDialog({
   request,
+  action = purge,
+  title,
+  text,
+  verb = "Purge",
   onClose,
   onDone,
 }: {
   request: Purging;
+  action?: (ids: string[]) => Promise<ActionResult>;
+  title?: string;
+  text?: string;
+  verb?: "Purge" | "Delete";
   onClose: () => void;
   onDone: (r: ActionResult, ids: string[]) => void;
 }) {
@@ -461,12 +471,13 @@ function PurgeDialog({
       </div>
       <div className="px-6 py-7">
         <h2 id="purge-title" className="display text-5xl leading-none">
-          {request?.single || n === 1 ? "PURGE ENTRY?" : `PURGE ${n} ENTRIES?`}
+          {title ?? (request?.single || n === 1 ? "PURGE ENTRY?" : `PURGE ${n} ENTRIES?`)}
         </h2>
         <p className="mt-4 max-w-[46ch] font-sans text-sm leading-relaxed text-fog">
-          {request?.single || n === 1
+          {text ??
+            (request?.single || n === 1
             ? "This submission and its associated files will be permanently removed from THE_ARCHIVE. This action cannot be undone."
-            : `These ${n} submissions and their associated files will be permanently removed from THE_ARCHIVE. This action cannot be undone.`}
+            : `These ${n} submissions and their associated files will be permanently removed from THE_ARCHIVE. This action cannot be undone.`)}
         </p>
       </div>
       <div className="flex justify-end gap-2 border-t border-graphite px-6 py-4">
@@ -485,13 +496,13 @@ function PurgeDialog({
           onClick={() =>
             request &&
             start(async () => {
-              const r = await purge(request.ids);
+              const r = await action(request.ids);
               onDone(r, request.ids);
             })
           }
           className="annotation inline-flex h-10 items-center gap-2 bg-signal px-5 text-void! hover:bg-signal/85 disabled:cursor-wait disabled:opacity-60"
         >
-          <TrashIcon /> {pending ? "Purging…" : "Purge"}
+          <TrashIcon /> {pending ? (verb === "Purge" ? "Purging…" : "Deleting…") : verb}
         </button>
       </div>
     </dialog>
@@ -540,7 +551,7 @@ function PreviewDialog({ entry, onClose }: { entry: Entry | null; onClose: () =>
 
 /* ----------------------------------------------------------------- bits */
 
-function Check({
+export function Check({
   checked,
   indeterminate = false,
   disabled = false,
@@ -570,7 +581,7 @@ function Check({
   );
 }
 
-function TrashIcon() {
+export function TrashIcon() {
   return (
     <svg aria-hidden viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.4">
       <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5" />

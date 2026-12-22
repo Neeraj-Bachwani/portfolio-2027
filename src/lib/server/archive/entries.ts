@@ -28,11 +28,13 @@ const KINDS: Kind[] = ["all", "written", "sketch", "combined"];
 type Raw = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
+export const searchText = (s: string) => s.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100);
+
 export function parseFilters(sp: Raw): Filters {
   const kind = one(sp.type) as Kind;
   const page = Number.parseInt(one(sp.page), 10);
   return {
-    q: one(sp.q).normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100),
+    q: searchText(one(sp.q)),
     kind: KINDS.includes(kind) ? kind : "all",
     unread: one(sp.unread) === "1",
     fav: one(sp.fav) === "1",
@@ -54,7 +56,7 @@ export function hrefFor(f: Filters, patch: Partial<Filters>) {
 }
 
 /** Escapes LIKE wildcards so a search is always literal. */
-const likeLiteral = (s: string) => s.replace(/[\\%_*]/g, (c) => `\\${c}`);
+export const likeLiteral = (s: string) => s.replace(/[\\%_*]/g, (c) => `\\${c}`);
 
 export async function loadStats({ db }: Archivist): Promise<Stats> {
   const { data, error } = await db.rpc("archive_stats").single<Record<keyof Stats, number>>();

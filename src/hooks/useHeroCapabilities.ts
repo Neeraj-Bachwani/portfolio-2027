@@ -17,13 +17,10 @@ export function useHeroCapabilities(): HeroCapabilities {
   const [caps, setCaps] = useState<HeroCapabilities>({ webgl: null, quality: "high", touch: false });
 
   useEffect(() => {
-    let webgl = false;
-    try {
-      const c = document.createElement("canvas");
-      webgl = !!(c.getContext("webgl2") || c.getContext("webgl"));
-    } catch {
-      webgl = false;
-    }
+    // API presence only: creating a throwaway context to probe cost ~230 ms on
+    // load and held a second GPU context. If the real context can't be created,
+    // the hero's error boundary swaps in the still instead.
+    const webgl = typeof WebGL2RenderingContext !== "undefined" || typeof WebGLRenderingContext !== "undefined";
     const touch = window.matchMedia("(pointer: coarse)").matches;
     const narrow = window.matchMedia("(max-width: 767px)").matches;
     const nav = navigator as Navigator & { deviceMemory?: number };

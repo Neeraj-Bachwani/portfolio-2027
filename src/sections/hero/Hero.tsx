@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Component, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { HeroCanvas } from "@/components/canvas/SceneLoader";
 import { useHeroCapabilities } from "@/hooks/useHeroCapabilities";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { heroState, HERO_INTRO_EVENT, HERO_READY_EVENT } from "@/lib/heroState";
+import { audio } from "@/lib/audio/engine";
+import { hero } from "@/lib/audio/hero";
+import { heroState, HERO_INTRO_EVENT } from "@/lib/heroState";
+import { boot, onBootDone, type BootTask } from "@/lib/boot";
+import { loadBustBuffer } from "@/lib/heroAssets";
 import { restoreScramble, scrambleIn } from "@/lib/scramble";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { HeroOverlay } from "./HeroOverlay";
@@ -23,6 +27,33 @@ export function Hero() {
   const [inView, setInView] = useState(true);
   const [grabbing, setGrabbing] = useState(false);
   const lastPos = useRef({ x: 0, y: 0 });
+  const revealed = useSyncExternalStore(boot.subscribe, () => boot.get().done, () => false);
+  // Model, runtime or GPU unavailable: the still takes over (the boot still completes).
+  const failed = useSyncExternalStore(
+    boot.subscribe,
+    () => (["runtime", "model", "scene"] as const).some((t) => boot.get().tasks[t].status === "fail"),
+    () => false,
+  );
+
+  // Without a model or runtime there's no scene to warm: the still is ready now.
+  useEffect(() => {
+    if (failed) boot.fail("scene", "STILL IMAGE");
+  }, [failed]);
+
+  // Tell the boot screen what this visit waits for, and start the critical
+  // downloads now, in parallel: the WebGL runtime chunk and the bust's bytes.
+  useEffect(() => {
+    if (caps.webgl === null) return;
+    const tasks: BootTask[] = ["fonts"];
+    if (caps.webgl) tasks.push("runtime", "model", "scene");
+    boot.plan(tasks);
+    if (!caps.webgl) return;
+    import("@/components/canvas/hero/HeroCanvas").then(
+      () => boot.ok("runtime"),
+      () => boot.fail("runtime", "UNAVAILABLE"),
+    );
+    loadBustBuffer().catch(() => {}); // reported to the boot screen; the still takes over
+  }, [caps.webgl]);
 
   // Pause rendering when the hero is off screen.
   useEffect(() => {
@@ -31,6 +62,19 @@ export function Hero() {
     const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: "100px" });
     io.observe(el);
     return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const seat = audio.join(hero);
+    const tick = (_: number, ms: number) => {
+      const r = section.current!.getBoundingClientRect();
+      seat.tick(ms / 1000, heroState.introStarted && heroState.scroll < 0.9 && r.bottom > window.innerHeight * 0.9, r.bottom > -window.innerHeight);
+    };
+    gsap.ticker.add(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      seat.leave();
+    };
   }, []);
 
   // Mouse hover → look direction (window-wide, so overlay text doesn't block it).
@@ -96,12 +140,11 @@ export function Hero() {
       heroState.scroll = 0;
       heroState.reducedMotion = reducedMotion;
 
-      // ---- Entrance (starts once the model is on the GPU) ----
+      // ---- Entrance (starts as the boot screen hands over) ----
       gsap.set(q("[data-intro]"), { autoAlpha: 0 });
 
       const intro = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
       intro
-        .to(q("[data-loader]"), { autoAlpha: 0, duration: 0.5, ease: "power2.out" }, 0)
         .to(heroState, { intro: 1, duration: 3, ease: "power2.inOut" }, 0.1)
         .to(q('[data-intro="chrome"]'), { autoAlpha: 1, y: 0, duration: 1, stagger: 0.06, startAt: { y: 8 } }, 0.5)
         .to(q('[data-intro="rings"]'), { autoAlpha: 1, scale: 1, rotate: 0, duration: 2, startAt: { scale: 0.7, rotate: -40 } }, 1.2)
@@ -130,8 +173,7 @@ export function Hero() {
         if (reducedMotion) intro.progress(1);
         else intro.play();
       };
-      if (caps.webgl === false) start();
-      window.addEventListener(HERO_READY_EVENT, start, { once: true });
+      const stopWaiting = onBootDone(start);
 
       // ---- Scroll: exit sequence (DE_CONSTRUCT) ----
       // Timeline length is 1, so positions below are hero scroll progress and
@@ -154,12 +196,12 @@ export function Hero() {
         .set({}, {}, 1);
 
       return () => {
-        window.removeEventListener(HERO_READY_EVENT, start);
+        stopWaiting();
         ascii?.destroy();
         if (section.current) restoreScramble(section.current);
       };
     },
-    { scope: section, dependencies: [caps.webgl, reducedMotion] },
+    { scope: section, dependencies: [reducedMotion] },
   );
 
   return (
@@ -179,16 +221,33 @@ export function Hero() {
         }`}
         style={{ touchAction: "pan-y" }}
       >
-        {caps.webgl && (
+        {caps.webgl && !failed && (
           <div className="absolute inset-0">
-            <HeroCanvas quality={caps.quality} active={inView} />
+            <CanvasBoundary onError={() => boot.fail("scene", "GPU UNAVAILABLE")}>
+              {/* Keeps rendering until the reveal, so shaders are warm even if the page loads scrolled. */}
+              <HeroCanvas quality={caps.quality} active={inView || !revealed} />
+            </CanvasBoundary>
           </div>
         )}
-        {caps.webgl === false && <HeroFallback />}
+        {(caps.webgl === false || failed) && <HeroFallback />}
         <HeroOverlay touch={caps.touch} />
       </div>
     </section>
   );
+}
+
+/** A failed WebGL context or runtime chunk becomes the still, not a broken page. */
+class CanvasBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 /** Shown when WebGL is unavailable: a still of the sculpture. */

@@ -5,6 +5,7 @@ import { gsap, useGSAP } from "@/lib/gsap";
 import { heroState, HERO_INTRO_EVENT } from "@/lib/heroState";
 import { restoreScramble, scrambleIn } from "@/lib/scramble";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { SoundNote, SoundToggle } from "./SoundToggle";
 
 // Section anchors; the sections themselves arrive in later phases.
 const LINKS = [
@@ -71,7 +72,7 @@ export function SiteNav() {
 
       {/* Desktop: indexed links */}
       <nav aria-label="Primary" className="hidden md:block">
-        <ul className="flex items-start gap-8">
+        <ul className={`${mono} flex items-start gap-8`}>
           {LINKS.map((l) => (
             <li key={l.href} data-nav>
               <a href={l.href} className={`${mono} ${link} group text-fog hover:text-bone`} onPointerEnter={hover} onFocus={hover}>
@@ -81,23 +82,35 @@ export function SiteNav() {
               </a>
             </li>
           ))}
+          <li data-nav className="relative">
+            <SoundToggle className={mono}>
+              <SoundNote />
+            </SoundToggle>
+          </li>
           <li data-nav aria-hidden className={`${mono} text-smoke`}>
             <span className="text-signal">[•]</span> 2027
           </li>
         </ul>
       </nav>
 
-      {/* Mobile: toggle + full-screen index */}
+      {/* Mobile: sound, toggle + full-screen index */}
+      <div className="relative flex items-start gap-5 md:hidden">
+      <div data-nav className="relative">
+        <SoundToggle label={false}>
+          <SoundNote />
+        </SoundToggle>
+      </div>
       <button
         type="button"
         data-nav
         aria-expanded={open}
         aria-controls="site-index"
         onClick={() => setOpen((o) => !o)}
-        className={`${mono} ${link} relative z-10 text-bone/85 md:hidden`}
+        className={`${mono} ${link} relative z-10 text-bone/85`}
       >
         {open ? "Close" : "Menu"} <span className="text-signal">{open ? "[×]" : "[+]"}</span>
       </button>
+      </div>
 
       <div
         id="site-index"
