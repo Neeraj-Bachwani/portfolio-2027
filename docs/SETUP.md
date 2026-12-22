@@ -14,7 +14,7 @@ never with a `NEXT_PUBLIC_` name.
 | `UNBUILT_HASH_SECRET` | Rate limits without storing anyone's IP address | yes |
 | `RESEND_API_KEY` | The email alert for a new inquiry | for alerts |
 | `INQUIRY_ALERT_FROM` | A sender on your own domain, if you ever have one | no |
-| `SITE_URL` | The public address, if it isn't the one Vercel assigns | no |
+| `SITE_URL` | The public address, if it's no longer specimen-nb.vercel.app | no |
 
 After changing one in Vercel, redeploy: a running deployment keeps the old values.
 
@@ -49,7 +49,7 @@ Migrations are in `supabase/migrations`, in order. All of them only add things.
 ## Résumé
 
 Edit `docs/resume/content.mjs`, then run `npm run resume` (it uses the Chrome or
-Edge on your computer). The first lines of that file explain how to publish it.
+Edge on your computer). It writes the PDF that the site offers, `public/Neeraj_Bachwani_Resume.pdf`.
 
 ## Icon and sharing picture
 
